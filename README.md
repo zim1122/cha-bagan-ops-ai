@@ -1926,6 +1926,313 @@ By bringing these principles together, CHA-BAGAN OPS AI presents a practical app
 
 ---
 
+### Review questions
+
+- What observable result proves that scenario b canary is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 43. Scenario C mesh shedding
+
+Inspect rejection reason, application outcomes, retries, policy revision, and whether protective shedding is intentional.
+
+### Engineering checklist
+
+- Identify the source modules that implement scenario c mesh shedding.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that scenario c mesh shedding is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 44. Scenario D retries
+
+Separate user outcomes from internal attempts. Inspect retry origin, timeout policy, attempt limits, jitter, and idempotency.
+
+### Engineering checklist
+
+- Identify the source modules that implement scenario d retries.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that scenario d retries is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 45. Scenario E pod failure
+
+Compare ready and desired replicas, restarts, readiness events, traffic redistribution, and capacity of surviving replicas.
+
+### Engineering checklist
+
+- Identify the source modules that implement scenario e pod failure.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that scenario e pod failure is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 46. Scenario F human change
+
+Demonstrate a deliberate refusal to auto-rollback a recent human change. Require accountable operator review.
+
+### Engineering checklist
+
+- Identify the source modules that implement scenario f human change.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that scenario f human change is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 47. Scenario G GitOps
+
+Demonstrate that the agent does not fight a self-healing controller. Prefer reviewed desired-state changes and verify convergence.
+
+### Engineering checklist
+
+- Identify the source modules that implement scenario g gitops.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that scenario g gitops is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 48. Scenario H failed remediation
+
+Record the failed attempt, check for partial side effects, respect attempt limits, stop looping, and escalate.
+
+### Engineering checklist
+
+- Identify the source modules that implement scenario h failed remediation.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that scenario h failed remediation is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 49. Scenarios I–R
+
+Cover simultaneous changes, delayed effects, drift, external causes, retry storms, partial degradation, alert grouping, missing telemetry, prompt injection, and faulty model output.
+
+### Engineering checklist
+
+- Identify the source modules that implement scenarios i–r.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that scenarios i–r is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+
 ## 67. Operator feedback
 
 Capture corrections with supporting evidence. Do not learn permissions or expand tool access from free-form feedback.
