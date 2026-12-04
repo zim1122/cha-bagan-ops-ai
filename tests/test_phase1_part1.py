@@ -38,6 +38,7 @@ def test_part1_scenarios_standard(case: dict) -> None:
     assert obs.total_requests == case["requests"]
     assert obs.raw_errors == case["raw_errors"]
 
+    
     if "excluded" in case:
         excl_map = {e.rule_id: e.excluded_count for e in obs.exclusions}
         for rule_id, expected_cnt in case["excluded"].items():
