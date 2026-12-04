@@ -33,7 +33,7 @@ Open the **Operator UI** in your browser:
 ## 2. Configuration
 
 All SLO targets, exclusion rules, burn-rate tiers, and agentic limits live in YAML configuration—never hardcoded:
-- [config/slo.yaml](config/slo.yaml): service objectives (`0.999`), exclusion rules (`canary-route`, `mesh-local-rate-limit`, `retried-attempt`), 4-tier burn-rate ladder, `human_change_hold_minutes`, `emergency_pattern`, and `self_heal_controllers`.
+- [config/slo.yaml](config/slo.yaml): service objectives (`0.999`), exclusion rules (`canary-route`, `mesh-local-rate-limit`, `retried-attempt`), 4-tier burn-rate ladder, `human_change_hold_minutes`, `emergency_pattern` and `self_heal_controllers`.
 - [config/agent.yaml](config/agent.yaml): reasoning adapter (`rules | llm | fault`), Ollama endpoint/model, `L0–L3` autonomy levels, `kill_switch`, tool allowlist, per-incident budgets (`max_agent_steps: 12`, `max_identical_plans: 2`, etc.), and approval timeouts.
 - `.env`: copy `.env.example` to `.env` if using a hosted free-tier LLM key or custom `DATABASE_URL`. Never commit `.env`.
 
@@ -81,7 +81,7 @@ Fault drills (`stack/faults/`):
 - **Reset Data:** Stop the API server and remove `cha_bagan.db` (`Remove-Item -Force cha_bagan.db`), then restart `uvicorn`.
 - **Seed Scenarios:** Use the Operator UI left sidebar (**Ingest Scenario**) or `POST /scenarios/{A..H}/ingest?corrected=true` and `POST /advanced/{I..Q|variant}/ingest`.
 
----
+----
 
 ## 6. AI Approach & Code-Enforced Guardrails (R15–R16)
 
@@ -99,7 +99,7 @@ No custom ML model is trained. Reasoning runs through three pluggable adapters b
 
 ---
 
-## 7. Verification & Tests
+## 7. Verification & Tests   
 
 ```powershell
 pytest -v
