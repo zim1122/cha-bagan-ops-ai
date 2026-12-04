@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+
 from app.adapters.db.repository import SQLAlchemyIncidentRepository, create_session_factory
 from app.adapters.fixture_loader import load_part1_fixture
 from app.domain.attribute import evaluate_attribute
