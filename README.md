@@ -1,274 +1,779 @@
 # 🌿 CHA-BAGAN OPS AI
 
-### Bounded Agentic AI Incident Commander for a Service Mesh
+### BOUNDED AGENTIC AI INCIDENT COMMANDER FOR A SERVICE MESH
 
-**Kolapata Pay Ltd. | AI Builders Hackathon 2026 – Grand Finale**
+**Intelligent Incident Detection • Evidence-Based Root Cause Analysis • Safe Autonomous Remediation • Continuous Verification**
+
+**Developed for the AI Builders Hackathon 2026 – Grand Finale**  
+**Problem Environment:** Kolapata Pay Ltd.
 
 <p align="center">
-  <strong>Collect → Observe → Correlate → Attribute → Decide → Remediate → Verify → Learn</strong>
+
+**COLLECT → OBSERVE → CORRELATE → ATTRIBUTE → DECIDE → REMEDIATE → VERIFY → LEARN**
+
 </p>
 
 ---
 
-## 📌 Project Overview
+# 📖 TABLE OF CONTENTS
 
-**CHA-BAGAN OPS AI** is a bounded, policy-driven Agentic AI Incident Commander designed to intelligently detect, investigate, analyze, and respond to operational incidents in a microservices environment powered by a Service Mesh.
+1. [Introduction](#-1-introduction)
+2. [The Problem We Address](#-2-the-problem-we-address)
+3. [Our Proposed Solution](#-3-our-proposed-solution)
+4. [Project Vision and Objectives](#-4-project-vision-and-objectives)
+5. [Core Capabilities](#-5-core-capabilities)
+6. [End-to-End Operational Lifecycle](#-6-end-to-end-operational-lifecycle)
+7. [System Architecture](#-7-system-architecture)
+8. [Technology Stack](#-8-technology-stack)
+9. [Agentic AI Reasoning Architecture](#-9-agentic-ai-reasoning-architecture)
+10. [Five-Layer AI Safety Architecture](#-10-five-layer-ai-safety-architecture)
+11. [Autonomy and Policy Enforcement](#-11-autonomy-and-policy-enforcement)
+12. [SLO and Reliability Engineering](#-12-slo-and-reliability-engineering)
+13. [Distributed Observability](#-13-distributed-observability)
+14. [Fault Injection and Resilience Testing](#-14-fault-injection-and-resilience-testing)
+15. [High Availability and Failover](#-15-high-availability-and-failover)
+16. [Incident Execution and Transactional Reliability](#-16-incident-execution-and-transactional-reliability)
+17. [Role-Based Access Control](#-17-role-based-access-control)
+18. [Configuration and Policy-as-Code](#-18-configuration-and-policy-as-code)
+19. [Hackathon Requirement Coverage](#-19-hackathon-requirement-coverage)
+20. [Installation and Setup](#-20-installation-and-setup)
+21. [Running the Application](#-21-running-the-application)
+22. [Scenario Execution and Demonstration](#-22-scenario-execution-and-demonstration)
+23. [Testing and Verification](#-23-testing-and-verification)
+24. [Engineering and Security Principles](#-24-engineering-and-security-principles)
+25. [Known Limitations](#-25-known-limitations)
+26. [Future Development Possibilities](#-26-future-development-possibilities)
+27. [Technical Glossary](#-27-technical-glossary)
+28. [Acknowledgement](#-28-acknowledgement)
 
-Developed for the **AI Builders Hackathon 2026 Grand Finale**, the platform addresses the challenges of modern distributed systems, where a single service failure can trigger cascading failures across multiple interconnected services.
+---
 
-Instead of depending on unrestricted autonomous AI agents or black-box machine learning models, CHA-BAGAN OPS AI combines:
+# 🌐 1. Introduction
 
-- Deterministic Service Level Objective (SLO) calculations.
-- Distributed telemetry analysis.
+Modern digital infrastructure is no longer composed of a handful of independent applications. It consists of interconnected microservices, distributed databases, service-to-service communication layers, API gateways, telemetry pipelines, and continuously changing deployment environments.
+
+In such environments, identifying an incident is only the beginning of the problem. Understanding why it happened, determining which services are affected, selecting an appropriate recovery action, and confirming that the system has actually recovered require coordinated operational intelligence.
+
+**CHA-BAGAN OPS AI** is a bounded, policy-driven Agentic AI Incident Commander designed to address these challenges.
+
+Built for the AI Builders Hackathon 2026 Grand Finale, the platform provides an integrated approach to incident investigation and operational recovery within the service-mesh environment of Kolapata Pay Ltd.
+
+Unlike conventional monitoring dashboards that primarily display metrics and trigger alerts, CHA-BAGAN OPS AI coordinates an entire incident-response lifecycle.
+
+It combines:
+
+- Real-time and replayed operational telemetry.
+- Deterministic Service Level Objective calculations.
+- Distributed signal correlation.
 - Evidence-based root cause attribution.
-- Policy-driven AI reasoning.
-- Controlled and auditable remediation.
-- Human-in-the-loop approval mechanisms.
-- Transactional reliability and high-availability architecture.
+- Pluggable AI reasoning mechanisms.
+- Policy-constrained remediation planning.
+- Human-in-the-loop authorization.
+- Transactional action execution.
+- Post-remediation verification.
+- Persistent incident auditing.
 
-The system operates as an intelligent incident commander, coordinating the entire incident lifecycle while ensuring that every decision remains explainable, verifiable, and constrained by predefined operational policies.
+The central philosophy is simple:
 
-**Coverage:** Part I (R1–R6, Scenarios A–H) and Part II (R7–R17, Scenarios I–R and 10 variants).
+**An AI system should not merely identify a problem or suggest a solution. It should investigate the problem, justify its decisions, operate within authorized boundaries, execute permitted actions, and verify the outcome.**
 
----
-
-## 🎯 Core Objectives
-
-1. **Intelligent Incident Detection:** Identify service degradation, abnormal traffic patterns, and reliability violations using operational telemetry.
-2. **Evidence-Based Root Cause Analysis:** Correlate metrics, logs, traces, and deployment changes to identify likely failure mechanisms.
-3. **Bounded Agentic Decision-Making:** Use AI reasoning to propose remediation plans within strict operational boundaries.
-4. **Safe Automated Remediation:** Execute authorized recovery actions with approval requirements and duplicate-action protection.
-5. **Continuous Verification:** Evaluate post-remediation telemetry to determine whether an incident has actually recovered.
-6. **Operational Resilience:** Maintain incident continuity through persistent storage, transactional execution, and high-availability API instances.
+CHA-BAGAN OPS AI brings these capabilities together through a closed-loop operational intelligence architecture.
 
 ---
 
-## ✨ Key Features
+# 🚨 2. The Problem We Address
 
-| Feature | Description |
+## 2.1 The Complexity of Modern Distributed Systems
+
+A microservices architecture divides an application into multiple independent services that communicate with one another through network requests.
+
+For example, a digital payment platform may involve:
+
+- API Gateway
+- Authentication Service
+- User Service
+- Payment Service
+- Transaction Service
+- Notification Service
+- Ledger Service
+
+These services are interconnected. A problem in one component may affect several other components.
+
+Consider a payment transaction:
+
+1. A customer initiates a payment.
+2. The API Gateway receives the request.
+3. The Authentication Service validates the customer.
+4. The Payment Service processes the transaction.
+5. The Ledger Service records the transaction.
+6. The Notification Service informs the customer.
+
+If the Ledger Service becomes slow or unavailable, the Payment Service may experience increased response times, request failures, or resource pressure.
+
+Consequently, an apparently isolated service problem can become a distributed operational incident.
+
+## 2.2 Why Traditional Incident Management Is Challenging
+
+Traditional infrastructure monitoring and manual incident-response processes introduce several operational challenges.
+
+| Challenge | Operational Impact |
 |---|---|
-| Agentic AI Incident Commander | Coordinates incident investigation and response |
-| Live SLO Recomputation | Recalculates service reliability without re-ingesting telemetry |
-| Distributed Observability | Integrates Prometheus, Loki, and Tempo |
-| Root Cause Attribution | Connects telemetry evidence with likely failure mechanisms |
-| Multi-Agent Reasoning Adapters | Supports Rules, LLM, and Fault adapters |
-| Five-Layer AI Guardrails | Blocks unsafe, unauthorized, and ungrounded AI operations |
-| Human-in-the-Loop | Requires human approval for restricted actions |
-| Idempotent Execution | Prevents duplicate write operations |
-| Transactional Outbox & Saga | Provides reliable action dispatch and state transitions |
-| High Availability | Supports multiple API instances behind Nginx |
-| Degraded Mode | Maintains testability when external telemetry services are unavailable |
-| Scenario-Based Testing | Supports incident simulation and adversarial testing |
+| Telemetry fragmentation | Metrics, logs and traces exist in different systems |
+| Delayed root cause identification | Engineers must manually investigate interconnected services |
+| Alert noise | Expected events can produce misleading reliability signals |
+| Cascading failures | One unhealthy service may affect dependent services |
+| Manual remediation | Recovery decisions and execution can take valuable time |
+| Unsafe automation | Unrestricted automation may execute dangerous operations |
+| Lack of verification | An action may execute without actually resolving the incident |
+| Infrastructure failure | The incident-management control plane itself may become unavailable |
+
+## 2.3 The Fundamental Challenge
+
+The problem is not simply detecting an unhealthy service.
+
+The real challenge is coordinating the complete process:
+
+**Detection → Investigation → Attribution → Decision → Authorized Action → Verification**
+
+An effective incident commander must answer five important questions:
+
+1. What is happening?
+2. Which services or components are affected?
+3. What evidence supports the suspected root cause?
+4. What is the safest permitted response?
+5. Did the response actually restore service health?
+
+CHA-BAGAN OPS AI is designed around these questions.
 
 ---
 
-## 🔄 1. Operational Workflow
+# 💡 3. Our Proposed Solution
 
-CHA-BAGAN OPS AI follows an eight-stage closed-loop incident management lifecycle.
+CHA-BAGAN OPS AI introduces a bounded Agentic AI Incident Commander that coordinates incident management through a structured, evidence-driven workflow.
+
+Rather than giving an AI model unrestricted control over infrastructure, the platform separates intelligent reasoning from operational authorization and execution.
+
+### The solution consists of five major layers.
+
+**1. Observability Layer**
+
+Collects and analyzes metrics, logs, traces, and operational events.
+
+**2. Incident Intelligence Layer**
+
+Evaluates service health, correlates related signals, and identifies probable failure mechanisms.
+
+**3. Bounded AI Reasoning Layer**
+
+Generates remediation proposals using configurable reasoning adapters.
+
+**4. Safety and Execution Layer**
+
+Validates AI decisions against tool permissions, autonomy policies, execution budgets, and human approval requirements.
+
+**5. Verification and Audit Layer**
+
+Reassesses service health, tracks incident outcomes, and maintains operational records.
+
+The result is an incident-response platform that combines AI-assisted decision-making with deterministic engineering safeguards.
+
+---
+
+# 🎯 4. Project Vision and Objectives
+
+## 4.1 Vision
+
+To demonstrate how Agentic AI can transform traditional incident management into a structured, evidence-driven, and safety-conscious operational intelligence process.
+
+## 4.2 Primary Objectives
+
+| Objective | Implementation Approach |
+|---|---|
+| Intelligent monitoring | SLI/SLO evaluation and telemetry analysis |
+| Faster investigation | Correlation of metrics, logs and traces |
+| Root cause attribution | Evidence-based mechanism identification |
+| Explainable reasoning | Deterministic Rules Adapter and verified evidence |
+| Bounded autonomy | L0–L3 autonomy policy |
+| Safe remediation | Tool allowlists and approval gates |
+| Reliable execution | Idempotency and transactional outbox |
+| Continuous verification | Post-action telemetry evaluation |
+| Infrastructure resilience | Multiple API instances and Nginx |
+| Operational transparency | Incident records and guardrail audit information |
+
+## 4.3 Design Philosophy
+
+The project follows four foundational principles:
+
+- **Intelligence:** Use AI to interpret complex operational situations.
+- **Control:** Keep every operation inside explicitly defined permissions.
+- **Reliability:** Use deterministic mechanisms to protect critical execution paths.
+- **Verification:** Never assume an incident is resolved simply because a remediation action succeeded.
+
+---
+
+# ✨ 5. Core Capabilities
+
+## 5.1 Intelligent Incident Management
+
+Coordinates the complete incident lifecycle, from telemetry collection to recovery verification.
+
+## 5.2 Evidence-Based Root Cause Attribution
+
+Uses stored observations and correlated telemetry to identify probable failure mechanisms instead of relying entirely on unsupported AI-generated assumptions.
+
+## 5.3 Live SLO Recomputation
+
+Allows operators to modify SLO objectives and recalculate service reliability without re-ingesting stored telemetry.
+
+## 5.4 Pluggable AI Reasoning
+
+Supports three reasoning adapters:
+
+- `rules`
+- `llm`
+- `fault`
+
+## 5.5 Five-Layer Safety Architecture
+
+Independently validates incoming information, requested tools, AI outputs, operational policies, and resource consumption.
+
+## 5.6 Human-in-the-Loop Authorization
+
+Introduces human approval requirements for restricted operational actions.
+
+## 5.7 Transactional Remediation
+
+Uses idempotency keys, a transactional outbox, and a Saga state machine to coordinate action execution.
+
+## 5.8 High Availability
+
+Supports two API instances behind an Nginx reverse proxy while sharing persistent incident state.
+
+## 5.9 Graceful Degradation
+
+Maintains platform testability when the local LLM or observability services become unavailable.
+
+## 5.10 Adversarial AI Testing
+
+Tests how the system responds to malformed outputs, prompt-injection attempts, and unauthorized operational requests.
+
+---
+
+# 🔄 6. End-to-End Operational Lifecycle
+
+The entire platform is organized around an eight-stage closed-loop incident management model.
 
 ```mermaid
 flowchart TD
-    A["Collect Telemetry"] --> B["Observe Service Health"]
-    B --> C["Correlate Signals"]
-    C --> D["Attribute Root Cause"]
-    D --> E["Decide Remediation"]
-    E --> F["Remediate Incident"]
-    F --> G["Verify Recovery"]
-    G --> H["Learn & Audit"]
-    H --> B
+    A["01. COLLECT<br/>Telemetry Acquisition"]
+    B["02. OBSERVE<br/>Service Health Evaluation"]
+    C["03. CORRELATE<br/>Signal Correlation"]
+    D["04. ATTRIBUTE<br/>Root Cause Analysis"]
+    E["05. DECIDE<br/>Bounded AI Reasoning"]
+    F{"Human Approval<br/>Required?"}
+    G["06. REMEDIATE<br/>Authorized Execution"]
+    H["07. VERIFY<br/>Recovery Validation"]
+    I["08. LEARN<br/>Audit & Outcomes"]
 
-    E --> I{"Approval Required?"}
-    I -->|Yes| J["Human Approval"]
-    J --> F
-    I -->|No| F
+    A --> B --> C --> D --> E --> F
+    F -->|Yes| J["Human Authorization"]
+    J --> G
+    F -->|No| G
+    G --> H --> I
+    H -->|Not Stabilized| C
+    I -->|Continuous Monitoring| B
 ```
 
-### Understanding the Eight Stages
+## Stage 01 — COLLECT: Telemetry Acquisition
 
-**1. Collect – Data Acquisition**
+The platform gathers operational information from available telemetry sources, scenario fixtures, and OTLP signals.
 
-Collects operational signals from the service mesh, scenario fixtures, and OpenTelemetry Protocol (OTLP) sources.
+Collected information may include:
 
-**2. Observe – Service Health Monitoring**
+- Service performance metrics.
+- Request and error observations.
+- Distributed trace information.
+- Application and infrastructure logs.
+- Relevant deployment or configuration changes.
 
-Evaluates Service Level Indicators (SLIs) against predefined Service Level Objectives (SLOs), applying exclusion rules to avoid misleading measurements.
+**Purpose:** Establish an observable representation of the operational environment.
 
-**3. Correlate – Evidence Correlation**
+## Stage 02 — OBSERVE: Service Health Evaluation
 
-Connects related metrics, distributed traces, and log events into a unified incident context using verifiable evidence IDs.
+The system evaluates collected observations against predefined SLO policies.
 
-**4. Attribute – Root Cause Analysis**
+It calculates service indicators and evaluates reliability conditions while applying configured exclusions.
 
-Identifies probable failure mechanisms, recent human changes, and service-mesh regressions based on stored observations and trace evidence.
+**Purpose:** Determine whether observed service behavior violates expected reliability objectives.
 
-**5. Decide – Intelligent Decision-Making**
+## Stage 03 — CORRELATE: Signal Correlation
 
-Generates bounded remediation plans through the active reasoning adapter, considering autonomy levels, tool permissions, and resource budgets.
+The platform connects related observations, logs, and trace evidence into a unified incident context.
 
-**6. Remediate – Controlled Recovery**
+Instead of examining every alert independently, the incident commander considers relationships between signals.
 
-Executes permitted recovery actions using idempotency keys, transactional outbox events, Saga state management, and human approval gates.
+**Purpose:** Establish a connected picture of the incident.
 
-**7. Verify – Recovery Validation**
+## Stage 04 — ATTRIBUTE: Root Cause Analysis
 
-Re-evaluates service telemetry and error-budget burn rates to confirm whether the incident is stabilizing.
+The platform examines correlated evidence to identify probable failure mechanisms.
 
-**8. Learn – Audit & Operational Learning**
+It considers:
 
-Records incident outcomes, guardrail rejections, and operational telemetry to support auditability and repeatable scenario verification.
+- Trace evidence.
+- Stored observations.
+- Related service behavior.
+- Recent human changes.
+- Service-mesh regressions.
+
+**Purpose:** Identify the most plausible explanation supported by available evidence.
+
+## Stage 05 — DECIDE: Bounded AI Reasoning
+
+The active reasoning adapter generates a structured remediation proposal.
+
+The decision process is constrained by:
+
+- Configured autonomy level.
+- Tool allowlist.
+- Safety policies.
+- Evidence validation.
+- Agent execution budgets.
+
+**Purpose:** Select a permitted response rather than allowing unrestricted AI decision-making.
+
+## Stage 06 — REMEDIATE: Controlled Recovery
+
+The system executes authorized actions through its controlled remediation mechanisms.
+
+It uses:
+
+- Idempotency keys.
+- Transactional outbox.
+- Saga state management.
+- Human approval gates.
+
+**Purpose:** Perform the approved recovery operation while maintaining execution reliability.
+
+## Stage 07 — VERIFY: Recovery Validation
+
+The platform evaluates service health again after remediation.
+
+It examines relevant observations and burn-rate status to determine whether the system is stabilizing.
+
+**Purpose:** Distinguish successful action execution from actual service recovery.
+
+## Stage 08 — LEARN: Audit and Operational Outcomes
+
+The platform records incident outcomes, guardrail rejections, and operational information.
+
+These records support auditing and repeatable verification.
+
+**Purpose:** Maintain an accountable operational history.
 
 ---
 
-## 🏗️ 2. System Architecture
+# 🏗️ 7. System Architecture
 
-The platform combines an API layer, persistent incident management, telemetry integrations, and bounded AI reasoning.
+CHA-BAGAN OPS AI uses a modular architecture that separates telemetry, incident management, AI reasoning, safety enforcement, and persistence.
+
+## 7.1 High-Level Architecture
 
 ```mermaid
 flowchart TB
-    U["SRE / Operator / Admin / Viewer"] --> UI["Operator Dashboard"]
-    UI --> API["FastAPI Application"]
+    subgraph USERS["OPERATIONAL USERS"]
+        SRE["SRE"]
+        OP["Operator"]
+        ADM["Administrator"]
+        VIEW["Viewer"]
+    end
 
-    API --> OBS["Observability Layer"]
-    API --> AI["Bounded AI Reasoning Engine"]
-    API --> DB["SQLAlchemy Persistence"]
+    subgraph PRESENTATION["PRESENTATION LAYER"]
+        UI["Operator Dashboard"]
+    end
 
-    OBS --> P["Prometheus - Metrics"]
-    OBS --> L["Loki - Logs"]
-    OBS --> T["Tempo - Distributed Traces"]
+    subgraph APPLICATION["APPLICATION LAYER"]
+        API["FastAPI Application"]
+        INCIDENT["Incident Management"]
+        SLO["SLO Engine"]
+        CONFIG["Configuration Manager"]
+    end
 
-    AI --> R["Rules Adapter"]
-    AI --> M["Local LLM - Ollama"]
-    AI --> F["Fault Adapter"]
+    subgraph OBSERVABILITY["OBSERVABILITY LAYER"]
+        PROM["Prometheus"]
+        LOKI["Loki"]
+        TEMPO["Tempo"]
+        OTLP["OTLP Signals"]
+    end
 
-    AI --> G["Five-Layer Guardrails"]
-    G --> S["Safety & Policy Validation"]
-    S --> O["Transactional Outbox"]
-    O --> SG["Saga State Machine"]
+    subgraph INTELLIGENCE["AI REASONING LAYER"]
+        RULES["Rules Adapter"]
+        LLM["Ollama LLM Adapter"]
+        FAULT["Fault Adapter"]
+    end
 
-    DB --> I["Incidents & Observations"]
-    DB --> K["Idempotency Keys"]
-    DB --> E["Outbox Events"]
+    subgraph SAFETY["SAFETY & EXECUTION LAYER"]
+        GUARD["Five-Layer Guardrails"]
+        POLICY["Policy Validation"]
+        APPROVAL["Human Approval"]
+        OUTBOX["Transactional Outbox"]
+        SAGA["Saga State Machine"]
+    end
+
+    subgraph PERSISTENCE["PERSISTENCE LAYER"]
+        DB[("Shared Database")]
+        INCIDENTS["Incident Records"]
+        OBS["Observation Records"]
+        IDEMP["Idempotency Keys"]
+        EVENTS["Outbox Events"]
+    end
+
+    USERS --> UI
+    UI --> API
+    API --> INCIDENT
+    API --> SLO
+    API --> CONFIG
+
+    INCIDENT --> OBSERVABILITY
+    INCIDENT --> INTELLIGENCE
+    INTELLIGENCE --> GUARD
+    GUARD --> POLICY
+    POLICY --> APPROVAL
+    APPROVAL --> OUTBOX
+    OUTBOX --> SAGA
+
+    API --> DB
+    SAGA --> DB
+    DB --> INCIDENTS
+    DB --> OBS
+    DB --> IDEMP
+    DB --> EVENTS
 ```
 
-### Major Architectural Components
+## 7.2 Architectural Responsibilities
 
-| Component | Responsibility |
+| Layer | Responsibility |
 |---|---|
-| FastAPI | Exposes REST APIs and serves the operator interface |
-| SQLAlchemy | Manages persistent incident and execution records |
-| SQLite | Local persistent database used by the demo setup |
-| Prometheus | Collects and queries metrics |
-| Loki | Stores and queries logs |
-| Tempo | Stores and queries distributed traces |
-| Ollama | Provides local open-weight LLM inference |
-| Nginx | Distributes incoming traffic across API instances |
-| Saga State Machine | Coordinates remediation execution stages |
-| Transactional Outbox | Reliably records action dispatch events |
+| Presentation | Operator interaction and incident visualization |
+| Application | API endpoints and incident orchestration |
+| Observability | Collection and querying of distributed telemetry |
+| Intelligence | Structured reasoning and remediation proposals |
+| Safety | Permission validation and policy enforcement |
+| Execution | Authorized action coordination |
+| Persistence | Incident, observation, idempotency and outbox storage |
+
+## 7.3 Architectural Design Decisions
+
+**Separation of reasoning and execution**
+
+The AI reasoning layer proposes actions, while the safety and execution layers determine whether those actions can proceed.
+
+**Configurable policies**
+
+SLO and agent configurations are externalized into YAML files.
+
+**Persistent incident state**
+
+Important operational records are stored in the database rather than relying exclusively on process memory.
+
+**Pluggable reasoning**
+
+Different reasoning adapters can be selected without changing the overall incident-management architecture.
 
 ---
 
-## 🧠 3. AI Reasoning Architecture
+# 🧰 8. Technology Stack
 
-CHA-BAGAN OPS AI uses three pluggable reasoning adapters behind the `app/ports/reasoning.py` interface.
-
-**Important:** The project does not train a custom machine learning model. It uses deterministic engineering controls around configurable AI reasoning adapters.
-
-### A. LLM Adapter
-
-Uses a local open-weight language model through Ollama.
-
-- Analyzes incident context.
-- Generates structured remediation proposals.
-- Operates behind a circuit breaker.
-- Automatically falls back to the Rules Adapter when Ollama becomes unavailable.
-- Marks the system as operating in `degraded_mode` when fallback occurs.
-
-### B. Rules Adapter
-
-A deterministic, mechanism-based reasoning engine.
-
-- Uses stored telemetry and verified evidence.
-- Produces explainable conclusions.
-- Avoids unsupported root-cause claims.
-- Provides a reliable fallback when LLM inference is unavailable.
-
-### C. Fault Adapter
-
-An adversarial testing adapter used to validate AI safety.
-
-- Replays malformed and adversarial model outputs.
-- Tests unsafe or ungrounded reasoning.
-- Validates deterministic rejection of policy violations.
-- Supports Scenario R through `fixtures/agentic/llm-faults.json`.
+| Technology | Category | Purpose |
+|---|---|---|
+| Python 3.10+ | Programming Language | Core application implementation |
+| FastAPI | Backend Framework | REST API and application interface |
+| Uvicorn | ASGI Server | Runs FastAPI instances |
+| Pydantic | Validation | Structured data and schema validation |
+| SQLAlchemy | ORM | Database persistence |
+| SQLite | Database | Local persistent demonstration storage |
+| PyYAML | Configuration | Loads SLO and agent policies |
+| HTTPX | HTTP Client | Async service communication |
+| Ollama | AI Inference | Local open-weight LLM integration |
+| Prometheus | Observability | Metrics collection and queries |
+| Loki | Observability | Log storage and queries |
+| Tempo | Observability | Distributed trace storage |
+| OTLP | Telemetry Protocol | Telemetry ingestion |
+| Docker | Containerization | Runs local infrastructure services |
+| Docker Compose | Orchestration | Coordinates telemetry containers |
+| Nginx | Load Balancing | Distributes API traffic |
+| Pytest | Testing | Automated verification |
 
 ---
 
-## 🛡️ 4. Five Code-Enforced AI Guardrail Layers
+# 🧠 9. Agentic AI Reasoning Architecture
 
-Unrestricted autonomous AI can introduce serious operational risks. CHA-BAGAN OPS AI addresses this problem through five independent safety layers implemented in `app/domain/guardrails.py`.
+A major design decision is separating AI-generated reasoning from the actual authority to execute infrastructure operations.
 
-| Guardrail | Purpose |
+CHA-BAGAN OPS AI implements three pluggable reasoning adapters behind:
+
+`app/ports/reasoning.py`
+
+## 9.1 LLM Adapter
+
+The LLM adapter uses a local open-weight language model through Ollama.
+
+### Responsibilities
+
+- Interpret incident context.
+- Analyze available operational evidence.
+- Generate structured remediation proposals.
+- Support mechanism-based incident investigation.
+
+### Reliability Mechanism
+
+LLM inference is protected by a circuit breaker.
+
+If Ollama becomes unavailable or experiences failures, the system automatically falls back to the Rules Adapter and marks the platform as operating in `degraded_mode`.
+
+This prevents the incident-management workflow from depending entirely on external or local model availability.
+
+## 9.2 Rules Adapter
+
+The Rules Adapter provides deterministic, mechanism-based reasoning.
+
+Unlike probabilistic language-model output, its conclusions are derived from stored telemetry and verified evidence.
+
+### Responsibilities
+
+- Evaluate known operational conditions.
+- Produce explainable reasoning.
+- Use available evidence IDs.
+- Provide fallback reasoning when LLM inference is unavailable.
+
+### Why It Matters
+
+A critical infrastructure system should not rely exclusively on probabilistic reasoning.
+
+The Rules Adapter provides a deterministic alternative for supported incident mechanisms.
+
+## 9.3 Fault Adapter
+
+The Fault Adapter is designed to test the reliability and safety of the AI reasoning pipeline.
+
+It replays adversarial and malformed model outputs from:
+
+`fixtures/agentic/llm-faults.json`
+
+### Testing Objectives
+
+- Identify malformed outputs.
+- Detect unsupported conclusions.
+- Reject fabricated evidence references.
+- Prevent unauthorized operations.
+- Validate deterministic guardrail enforcement.
+
+It supports the adversarial testing requirements associated with Scenario R.
+
+## 9.4 Why Three Reasoning Adapters?
+
+| Adapter | Primary Purpose | Expected Behavior |
+|---|---|---|
+| Rules | Deterministic reasoning | Evidence-based conclusions |
+| LLM | Language-model reasoning | Structured incident analysis |
+| Fault | Adversarial testing | Reproduces unsafe or malformed outputs |
+
+**Important architectural distinction:** The platform does not train a custom ML model. It combines deterministic engineering controls with configurable AI reasoning.
+
+---
+
+# 🛡️ 10. Five-Layer AI Safety Architecture
+
+AI systems operating in infrastructure environments must be protected against unauthorized actions, untrusted instructions, fabricated evidence, and excessive execution.
+
+CHA-BAGAN OPS AI implements five independent guardrail layers in:
+
+`app/domain/guardrails.py`
+
+## 10.1 Input Guardrail
+
+**Threat:** Prompt injection and malicious instructions embedded in operational data.
+
+Incoming logs and commit messages may contain text designed to manipulate an AI agent.
+
+The input guardrail identifies suspicious content and treats it as untrusted data rather than authoritative instructions.
+
+## 10.2 Tool Guardrail
+
+**Threat:** Unauthorized infrastructure operations.
+
+Every requested tool call is validated against the configured tool allowlist.
+
+For example:
+
+`kubectl_delete_namespace`
+
+An unauthorized tool request is rejected.
+
+The tool guardrail also requires valid idempotency keys for write operations.
+
+## 10.3 Output Guardrail
+
+**Threat:** Fabricated evidence and malformed AI responses.
+
+The system enforces:
+
+- Strict JSON response schemas.
+- Structured output validation.
+- Evidence-ID verification.
+- Rejection of nonexistent evidence references.
+
+For example, an invented evidence ID such as `SPN-Z7` is rejected if it does not exist in the persistence store.
+
+## 10.4 Policy Guardrail
+
+**Threat:** Unauthorized autonomy escalation and approval bypasses.
+
+The Chain of Responsibility safety mechanism, implemented in:
+
+`app/domain/safety_chain.py`
+
+enforces operational authorization rules.
+
+It prevents unauthorized escalation to L3 and blocks attempts to bypass required approval policies.
+
+## 10.5 Budget Guardrail
+
+**Threat:** Uncontrolled agent execution and repetitive reasoning loops.
+
+The platform enforces:
+
+| Budget Parameter | Default / Policy |
 |---|---|
-| Input Guardrail | Detects prompt-injection attempts in logs and commit messages |
-| Tool Guardrail | Blocks unauthorized tools and validates idempotency requirements |
-| Output Guardrail | Enforces structured JSON and verifies evidence IDs |
-| Policy Guardrail | Prevents unauthorized autonomy escalation and approval bypasses |
-| Budget Guardrail | Limits reasoning steps, tool calls, tokens, and repetitive plans |
+| `max_agent_steps` | 12 |
+| `max_identical_plans` | 2 |
+| `max_tool_calls` | Configurable |
+| `max_tokens` | Configurable |
+| Approval timeout | Configurable |
 
-### Autonomy Levels
+These restrictions prevent unbounded reasoning and excessive tool execution.
 
-The platform defines four autonomy levels:
+### Guardrail Summary
 
-- **L0:** Lowest autonomy level.
-- **L1:** Restricted autonomy.
-- **L2:** Higher bounded autonomy.
-- **L3:** Highest autonomy level, subject to platform restrictions.
+| Layer | What It Protects |
+|---|---|
+| Input | The reasoning process |
+| Tool | Infrastructure permissions |
+| Output | Response integrity |
+| Policy | Operational authorization |
+| Budget | Execution resources |
 
-The safety chain prevents unauthorized escalation to L3.
-
-Additional controls include:
-
-- Global `kill_switch`.
-- Explicit tool allowlists.
-- Maximum 12 agent reasoning steps per incident.
-- Maximum 2 identical remediation plans.
-- Configurable tool-call and token budgets.
-- Human approval timeouts.
-
-These controls ensure that AI-generated decisions cannot independently override operational safety policies.
+**Core principle: AI may propose an action, but code-enforced policies determine whether that action is permitted.**
 
 ---
 
-## 📊 5. Service Level Objectives & Reliability Engineering
+# 🎚️ 11. Autonomy and Policy Enforcement
 
-SLO management is a core capability of the incident commander.
+CHA-BAGAN OPS AI uses four configurable autonomy levels.
 
-### Default SLO Configuration
+| Level | Conceptual Description |
+|---|---|
+| L0 | Lowest autonomy |
+| L1 | Restricted autonomy |
+| L2 | Higher bounded autonomy |
+| L3 | Highest autonomy level, subject to explicit restrictions |
 
-The default service objective is:
+The actual permissions and execution boundaries are determined by the configured policies.
 
-**99.9% availability / success rate (`0.999`).**
+### Additional Safety Controls
 
-The platform evaluates service indicators and error-budget consumption through a four-tier burn-rate ladder.
+**Global Kill Switch**
 
-### SLO Exclusion Rules
+The `kill_switch` provides an emergency mechanism for stopping autonomous or agentic execution.
 
-The following events are excluded from relevant SLO calculations:
+**Tool Allowlist**
+
+Only explicitly permitted tools can be invoked.
+
+**Execution Budget**
+
+Limits the number of reasoning steps, tool calls, tokens, and repetitive plans.
+
+**Approval Timeout**
+
+Pending human approvals remain valid only within the configured timeout period.
+
+**Human-in-the-Loop**
+
+Restricted operations require appropriate human authorization.
+
+These controls make bounded autonomy a code-enforced engineering property rather than merely a prompt instruction.
+
+---
+
+# 📈 12. SLO and Reliability Engineering
+
+Service Level Objectives provide measurable reliability targets for distributed services.
+
+CHA-BAGAN OPS AI uses deterministic SLO calculations to evaluate service performance and error-budget consumption.
+
+## 12.1 Service Level Indicator (SLI)
+
+An SLI is a quantitative measurement of a service's actual behavior.
+
+For example, successful requests can be measured against total eligible requests.
+
+A simplified availability calculation is:
+
+\[
+SLI = \frac{\text{Successful Requests}}
+{\text{Total Eligible Requests}}\times100
+\]
+
+## 12.2 Service Level Objective (SLO)
+
+An SLO defines the target reliability level.
+
+The platform's default objective is:
+
+\[
+SLO = 0.999 = 99.9\%
+\]
+
+This provides a measurable target against which observed service behavior can be evaluated.
+
+## 12.3 Error Budget
+
+An error budget represents the amount of unreliability permitted by an SLO.
+
+For a 99.9% objective:
+
+\[
+Error\ Budget = 1 - 0.999
+\]
+
+\[
+= 0.001 = 0.1\%
+\]
+
+The platform tracks error-budget consumption and evaluates how quickly that budget is being consumed.
+
+## 12.4 Burn Rate
+
+Burn rate describes the speed at which an error budget is consumed relative to its permitted rate.
+
+The platform uses a four-tier burn-rate ladder to classify increasing levels of reliability risk.
+
+## 12.5 SLO Exclusion Rules
+
+The following configured events are excluded from relevant calculations:
 
 - `canary-route`
 - `mesh-local-rate-limit`
 - `retried-attempt`
 
-These exclusions help prevent expected or non-actionable mesh behavior from distorting reliability measurements.
+These exclusions help prevent expected or non-actionable events from distorting service reliability measurements.
 
-### Live SLO Recomputation – R1
+## 12.6 Live SLO Recomputation — R1
 
-The platform supports zero-reingest live SLO recomputation.
+One important capability is zero-reingest live SLO recomputation.
 
-Operators can change the SLO objective through:
-
-1. Operator Dashboard.
-2. REST API.
+Operators can modify the objective through the dashboard or API.
 
 Example:
 
@@ -278,111 +783,230 @@ POST /incidents/{id}/recompute?objective=0.99
 
 The platform recalculates:
 
-- Observed SLI.
-- Current burn rate.
-- Total error budget consumed.
-- Four-tier burn-rate status.
+1. Observed SLI.
+2. Current burn rate.
+3. Total error budget consumed.
+4. Four-tier burn-rate status.
 
-Because raw observations are persisted, recomputation does not require telemetry re-ingestion.
+Because observations are persisted, the system does not need to re-ingest telemetry for every objective change.
 
 ---
 
-## 🔭 6. Distributed Observability & Fault Injection
+# 🔭 13. Distributed Observability
 
-The project integrates a free, local Docker-based observability stack.
+Understanding distributed systems requires more than monitoring a single application process.
 
-| Technology | Function |
+CHA-BAGAN OPS AI integrates three major observability components.
+
+## 13.1 Prometheus — Metrics
+
+Prometheus provides metric collection and querying.
+
+Metrics help operators understand quantitative service behavior, such as request performance and error conditions.
+
+## 13.2 Loki — Logs
+
+Loki provides centralized log storage and querying.
+
+Logs help identify application-level events and provide contextual information during incident investigation.
+
+## 13.3 Tempo — Distributed Traces
+
+Tempo provides distributed trace storage and querying.
+
+Traces help follow requests across interconnected services and understand where delays or failures occur.
+
+## 13.4 OTLP — OpenTelemetry Protocol
+
+OTLP is used to ingest telemetry signals into the observability environment.
+
+The platform supports telemetry replay through its replay tooling.
+
+### Observability Relationship
+
+| Signal | Answers |
 |---|---|
-| Prometheus | Metrics collection and querying |
-| Loki | Centralized log management |
-| Tempo | Distributed trace storage and querying |
-| OTLP | Standard telemetry ingestion protocol |
+| Metrics | What is happening? |
+| Logs | What events occurred? |
+| Traces | Where did the request travel and where did it encounter problems? |
 
-### Starting the Telemetry Stack
+Combining these signals provides a stronger evidence base for incident attribution.
+
+---
+
+# 🧪 14. Fault Injection and Resilience Testing
+
+CHA-BAGAN OPS AI includes a local Docker-based telemetry environment for testing operational failure conditions.
+
+This allows the platform to demonstrate behavior under controlled fault scenarios.
+
+## 14.1 Starting the Telemetry Environment
 
 ```powershell
 docker compose -f stack/docker-compose.yml up -d
 ```
 
-### Replaying OTLP Telemetry
+## 14.2 Replaying OTLP Telemetry
 
-Example for Scenario I:
+Scenario I:
 
 ```powershell
 python tools/replay_otlp.py I --shift-to-now
 ```
 
-### Fault Injection Drills
+The `--shift-to-now` option shifts replayed telemetry to the current timestamp.
 
-**Split Tail Sampler Drill**
+## 14.3 Split Tail Sampler Drill
+
+Start the fault-injection environment:
 
 ```powershell
 docker compose -f stack/docker-compose.yml -f stack/faults/docker-compose.faults.yml up -d
+```
 
+Replay the HTTP/2 variant:
+
+```powershell
 python tools/replay_otlp.py --variant http2 --shift-to-now --split
 ```
 
-**Collector Outage Drill**
+## 14.4 Collector Outage Drill
 
-```powershell
+Simulate a 90-second telemetry collector outage:
+
+```bash
 bash stack/faults/collector_outage.sh 90
 ```
 
-The platform also supports labelled degraded mode when the Docker observability stack is unavailable.
+## 14.5 Degraded Telemetry Mode
+
+If the Docker telemetry stack is unavailable, live HTTP queries to Prometheus, Loki, and Tempo automatically fall back to a labelled degraded mode.
+
+This allows the remaining platform functionality to remain testable without requiring every external observability component to be operational.
 
 ---
 
-## ⚡ 7. High Availability & Failover – R17
+# ⚡ 15. High Availability and Failover
 
-CHA-BAGAN OPS AI supports a high-availability topology with two stateless API instances sharing one persistent database behind an Nginx reverse proxy.
+**Requirement R17**
 
-### Architecture
+A reliable incident commander must itself remain available during infrastructure problems.
+
+CHA-BAGAN OPS AI supports a two-instance API topology with Nginx acting as the reverse proxy and load balancer.
+
+## 15.1 Architecture
 
 ```mermaid
-flowchart TD
-    C["Incoming Requests"] --> N["Nginx Load Balancer :8080"]
-    N --> A["API Instance 1 :8001"]
-    N --> B["API Instance 2 :8002"]
-    A --> D[("Shared Database")]
-    B --> D
+flowchart TB
+    CLIENT["Operator / Dashboard / API Client"]
+
+    CLIENT --> NGINX["Nginx Reverse Proxy<br/>Port 8080"]
+
+    NGINX --> API1["Primary API<br/>api-1 :8001"]
+    NGINX --> API2["Secondary API<br/>api-2 :8002"]
+
+    API1 --> DB[("Shared Persistent Database")]
+    API2 --> DB
+
+    DB --> IDEM["Idempotency Records"]
+    DB --> OUTBOX["Transactional Outbox"]
+    DB --> INCIDENT["Incident State"]
 ```
 
-### Start API Instance 1
+## 15.2 Multiple API Instances
+
+The two instances run independently but share persistent operational state.
+
+**API Instance 1**
 
 ```powershell
 $env:INSTANCE_ID="api-1"; uvicorn app.api.main:app --port 8001
 ```
 
-### Start API Instance 2
+**API Instance 2**
 
 ```powershell
 $env:INSTANCE_ID="api-2"; uvicorn app.api.main:app --port 8002
 ```
 
-### Start Nginx Load Balancer
+## 15.3 Nginx Load Balancer
 
 ```powershell
 docker run --rm -p 8080:8080 -v "${PWD}/stack/lb/nginx.conf:/etc/nginx/nginx.conf:ro" --add-host=host.docker.internal:host-gateway nginx:1.27.2-alpine
 ```
 
-### Reliability Mechanisms
+## 15.4 Health and Readiness
 
-- Stateless API instances.
-- Shared persistent database.
-- Persistent idempotency keys.
+The platform exposes:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | Health information |
+| `GET /ready` | Readiness and database connectivity information |
+
+The responses expose the active `INSTANCE_ID`, allowing operators to identify which API instance served a request.
+
+## 15.5 State Continuity
+
+Two important types of state are persisted:
+
+- Idempotency keys.
 - Transactional outbox events.
-- Health and readiness endpoints.
-- Nginx-based traffic distribution.
 
-If one API instance terminates during an incident, the surviving instance can continue processing from shared persisted state without duplicating protected write actions.
+When one API process terminates during an incident, the surviving instance can continue from shared persistent state.
+
+This architecture is designed to avoid duplicated protected write actions and loss of persisted outbox events during API instance failover.
 
 ---
 
-## 👥 8. Role-Based Access Control
+# 🔐 16. Incident Execution and Transactional Reliability
 
-The platform supports multiple operational roles.
+AI-generated remediation must not be confused with reliable execution.
 
-| Role | Access |
+An agent may generate the same action more than once, an API request may be retried, or an instance may terminate during processing.
+
+CHA-BAGAN OPS AI addresses these risks through two important engineering patterns.
+
+## 16.1 Idempotency Keys
+
+An idempotency key identifies a protected write operation.
+
+Its purpose is to prevent repeated requests from producing unintended duplicate operations.
+
+The tool guardrail requires valid idempotency keys for write tools.
+
+## 16.2 Transactional Outbox
+
+The transactional outbox stores action dispatch events persistently.
+
+Rather than depending exclusively on an in-memory event, the system records dispatch information in the shared database.
+
+## 16.3 Saga State Machine
+
+The Saga state machine coordinates the stages of remediation execution.
+
+It provides a structured mechanism for managing multi-step operational actions.
+
+## 16.4 Why These Patterns Matter
+
+| Engineering Risk | Protection |
+|---|---|
+| Repeated write request | Idempotency key |
+| API process termination | Shared persistent state |
+| Lost in-memory dispatch | Transactional outbox |
+| Multi-step action coordination | Saga state machine |
+| Unauthorized execution | Tool and policy guardrails |
+| Restricted operation | Human approval |
+
+Together, these mechanisms strengthen the reliability of the remediation process.
+
+---
+
+# 👥 17. Role-Based Access Control
+
+The platform supports operational roles to distinguish between users who can inspect incidents and those authorized to perform operational actions.
+
+| Role | Permission Category |
 |---|---|
 | `sre` | Permitted operational actions |
 | `incident_commander` | Incident coordination and permitted actions |
@@ -390,106 +1014,133 @@ The platform supports multiple operational roles.
 | `operator` | Operational access and permitted actions |
 | `viewer` | Read-only access |
 
-### Authorization Demonstration
+## Viewer Restriction Demonstration
 
 The `viewer` role can inspect incident information but cannot execute actions or request approvals.
 
-Unauthorized operations return:
+Unauthorized requests return:
 
 ```http
 403 FORBIDDEN
 ```
 
+This demonstrates that operational permissions are enforced by the platform rather than relying only on the AI model's decisions.
+
 ---
 
-## 🧪 9. Scenario Coverage & Testing
+# ⚙️ 18. Configuration and Policy-as-Code
 
-The platform covers the hackathon's two major requirement groups.
+The platform externalizes operational policies into YAML configuration files.
+
+This allows policy adjustments without modifying application source code.
+
+## 18.1 SLO Configuration
+
+File:
+
+`config/slo.yaml`
+
+Controls:
+
+| Configuration | Responsibility |
+|---|---|
+| Service objective | Default target of 0.999 |
+| Exclusion rules | Filters configured non-actionable events |
+| Burn-rate ladder | Four-tier reliability classification |
+| `human_change_hold_minutes` | Cooldown around recent human changes |
+| `emergency_pattern` | High-severity escalation signatures |
+| `self_heal_controllers` | Recognized self-healing controllers |
+
+## 18.2 Agent Configuration
+
+File:
+
+`config/agent.yaml`
+
+Controls:
+
+- Active reasoning adapter.
+- Ollama endpoint and model configuration.
+- Autonomy level.
+- Global kill switch.
+- Tool allowlist.
+- Agent step limits.
+- Repetitive-plan limits.
+- Tool-call and token budgets.
+- Human approval timeouts.
+
+## 18.3 Environment Configuration
+
+The project supports environment-based configuration.
+
+Start with:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure `DATABASE_URL` or hosted LLM credentials when required.
+
+**Never commit `.env` files, API credentials, or passwords to version control.**
+
+---
+
+# 📋 19. Hackathon Requirement Coverage
+
+The implementation is organized around both parts of the official hackathon challenge.
 
 | Requirement Group | Coverage |
 |---|---|
-| Part I | R1–R6, Scenarios A–H |
-| Part II | R7–R17, Scenarios I–R and 10 variants |
+| Part I | R1–R6 |
+| Part I Scenarios | A–H |
+| Part II | R7–R17 |
+| Part II Scenarios | I–R and 10 variants |
 
-### Scenario Ingestion
+### Key Demonstration Areas
 
-Part I:
-
-```http
-POST /scenarios/{A..H}/ingest?corrected=true
-```
-
-Part II advanced scenarios and variants:
-
-```http
-POST /advanced/{I..Q|variant}/ingest
-```
-
-Scenario R is additionally supported by the adversarial fault fixtures used by the Fault Adapter.
-
-### Running the Verification Suite
-
-**1. Run automated tests**
-
-```powershell
-pytest -v
-```
-
-**2. Validate scenario and agentic fixtures**
-
-```powershell
-python tools/check_fixtures.py
-```
-
-**3. Run end-to-end acceptance checks**
-
-```powershell
-python tests/check_cases.py
-```
-
----
-
-## 🛠️ 10. Technology Stack
-
-| Category | Technologies |
+| Demonstration | Technical Capability |
 |---|---|
-| Programming Language | Python 3.10+ |
-| Backend Framework | FastAPI |
-| API Server | Uvicorn |
-| Data Validation | Pydantic |
-| ORM / Persistence | SQLAlchemy |
-| Local Database | SQLite |
-| Configuration | YAML / PyYAML |
-| HTTP Client | HTTPX |
-| AI Inference | Ollama |
-| AI Architecture | Rules, LLM, Fault Adapters |
-| Observability | Prometheus, Loki, Tempo |
-| Telemetry Protocol | OpenTelemetry Protocol (OTLP) |
-| Containerization | Docker / Docker Compose |
-| Load Balancing | Nginx |
-| Testing | Pytest |
+| Live SLO change | Zero-reingest recomputation |
+| Telemetry analysis | Distributed observability |
+| LLM failure | Circuit-breaker fallback |
+| Malicious input | Input guardrail |
+| Unauthorized tool | Tool allowlist enforcement |
+| Fabricated evidence | Output validation |
+| Autonomy escalation | Policy enforcement |
+| Repetitive reasoning | Budget guardrail |
+| Collector outage | Degraded telemetry mode |
+| Multiple API instances | High availability |
+| Duplicate write protection | Idempotency |
+| Adversarial model output | Fault Adapter |
+
+The platform also includes scenario-specific fixtures and acceptance checks.
 
 ---
 
-## 🚀 11. Installation & Quickstart
+# 🚀 20. Installation and Setup
 
-### Prerequisites
+## 20.1 Prerequisites
 
-Make sure the following are installed:
+| Requirement | Version / Purpose |
+|---|---|
+| Python | 3.10+ |
+| Git | Repository management |
+| Docker Desktop | Telemetry stack and HA demonstrations |
+| Ollama | Optional local LLM inference |
+| PowerShell | Windows setup and execution |
 
-- Python 3.10 or newer.
-- Git.
-- Docker Desktop (for observability and HA demonstrations).
-- Ollama (optional, for local LLM inference).
+The project has been documented as tested with Python 3.12.10.
 
-### Step 1: Clone the Repository
+## 20.2 Clone the Repository
 
 ```bash
 git clone <YOUR_REPOSITORY_URL>
 cd <YOUR_PROJECT_DIRECTORY>
 ```
 
-### Step 2: Create a Virtual Environment
+Replace the placeholders with the actual repository URL and project directory.
+
+## 20.3 Create a Virtual Environment
 
 ```powershell
 python -m venv venv
@@ -501,21 +1152,21 @@ Activate it:
 .\venv\Scripts\Activate.ps1
 ```
 
-### Step 3: Install Dependencies
+## 20.4 Install Dependencies
 
-Recommended:
+Recommended editable installation:
 
 ```powershell
 python -m pip install -e .
 ```
 
-Alternatively:
+Alternatively, install the runtime and test dependencies directly:
 
 ```powershell
 pip install fastapi uvicorn pydantic sqlalchemy pyyaml httpx pytest
 ```
 
-### Step 4: Configure Environment
+## 20.5 Configure the Environment
 
 Copy the example environment file:
 
@@ -523,121 +1174,348 @@ Copy the example environment file:
 Copy-Item .env.example .env
 ```
 
-Configure `DATABASE_URL` or hosted LLM credentials if required.
+Configure the required database or LLM settings.
 
-**Security:** Never commit `.env` files, API keys, passwords, or other secrets to GitHub.
+## 20.6 Optional: Configure Ollama
 
-### Step 5: Start the Application
+Install and run Ollama locally if you want to use the LLM reasoning adapter.
+
+Default endpoint:
+
+```text
+http://localhost:11434
+```
+
+Configure the target model in `config/agent.yaml`.
+
+## 20.7 Optional: Start Observability Services
+
+```powershell
+docker compose -f stack/docker-compose.yml up -d
+```
+
+---
+
+# ▶️ 21. Running the Application
+
+Start the FastAPI application:
 
 ```powershell
 uvicorn app.api.main:app --port 8002 --reload
 ```
 
-### Step 6: Access the Platform
+## Application Endpoints
 
-| Resource | URL |
+| Resource | Address |
 |---|---|
-| Operator Dashboard | http://127.0.0.1:8002/ |
-| Alternative UI | http://127.0.0.1:8002/ui |
-| Swagger API Documentation | http://127.0.0.1:8002/docs |
+| Operator Dashboard | `http://127.0.0.1:8002/` |
+| Alternative UI | `http://127.0.0.1:8002/ui` |
+| Swagger Documentation | `http://127.0.0.1:8002/docs` |
+
+The Swagger interface provides an interactive view of the available API documentation.
 
 ---
 
-## 🧹 12. Resetting Demo Data
+# 🎬 22. Scenario Execution and Demonstration
 
-For a clean demonstration, stop the running Uvicorn instances and remove the local database:
+The platform supports scenario ingestion through the Operator UI and HTTP endpoints.
+
+## 22.1 Part I Scenarios
+
+Scenarios A–H:
+
+```http
+POST /scenarios/{A..H}/ingest?corrected=true
+```
+
+## 22.2 Part II Advanced Scenarios
+
+Advanced scenarios and variants:
+
+```http
+POST /advanced/{I..Q|variant}/ingest
+```
+
+Scenario R is additionally covered through adversarial model-output fixtures.
+
+## 22.3 Recommended Demonstration Sequence
+
+For a clear technical demonstration, follow this sequence:
+
+**Phase 1 — Establish Service Health**
+
+- Start the application.
+- Open the Operator Dashboard.
+- Review service reliability information.
+- Ingest a scenario.
+
+**Phase 2 — Investigate an Incident**
+
+- Inspect available observations.
+- Review related telemetry.
+- Examine correlated evidence.
+- Identify the probable root cause.
+
+**Phase 3 — Demonstrate AI Reasoning**
+
+- Select or configure the reasoning adapter.
+- Generate a remediation proposal.
+- Examine the structured output.
+- Review the supporting evidence.
+
+**Phase 4 — Demonstrate Safety**
+
+- Test unauthorized tool requests.
+- Test invalid evidence references.
+- Demonstrate autonomy restrictions.
+- Examine approval requirements.
+
+**Phase 5 — Demonstrate Resilience**
+
+- Run telemetry fault drills.
+- Demonstrate LLM fallback.
+- Start multiple API instances.
+- Test the load-balancer topology.
+
+**Phase 6 — Verify the Outcome**
+
+- Review post-action observations.
+- Examine the updated incident state.
+- Review audit information.
+
+---
+
+# 🧪 23. Testing and Verification
+
+Testing is essential because an incident-management system must be able to demonstrate not only normal operation but also predictable behavior under failure conditions.
+
+## 23.1 Automated Test Suite
+
+Run:
+
+```powershell
+pytest -v
+```
+
+This executes the project's pytest suite.
+
+## 23.2 Fixture Validation
+
+Run:
+
+```powershell
+python tools/check_fixtures.py
+```
+
+This validates scenario and agentic fixture definitions.
+
+## 23.3 End-to-End Acceptance Checks
+
+Run:
+
+```powershell
+python tests/check_cases.py
+```
+
+This executes the end-to-end acceptance checks.
+
+## 23.4 Verification Categories
+
+| Category | Verification Objective |
+|---|---|
+| SLO calculations | Correct reliability recomputation |
+| Evidence validation | Reject fabricated evidence IDs |
+| Tool authorization | Block unauthorized tools |
+| Policy enforcement | Prevent restricted autonomy escalation |
+| Budget enforcement | Stop excessive reasoning |
+| LLM fallback | Maintain operation without Ollama |
+| Scenario fixtures | Validate scenario definitions |
+| Idempotency | Protect write operations |
+| High availability | Preserve state across API instances |
+| Telemetry degradation | Maintain testability without telemetry services |
+
+---
+
+# 🧹 24. Resetting Demonstration Data
+
+For a clean local demonstration:
+
+**Step 1:** Stop all running Uvicorn instances.
+
+**Step 2:** Remove the local SQLite database:
 
 ```powershell
 Remove-Item -Force cha_bagan.db
 ```
 
-Restart the application to initialize a fresh local database.
+**Step 3:** Restart the application:
 
-This reset removes stored incidents, observations, idempotency keys, and outbox events.
+```powershell
+uvicorn app.api.main:app --port 8002 --reload
+```
 
----
-
-## 🔐 13. Safety, Reliability & Engineering Principles
-
-CHA-BAGAN OPS AI is built around the following engineering principles:
-
-**1. Bounded Autonomy**
-
-AI operates only within predefined autonomy levels, tool permissions, and execution budgets.
-
-**2. Explainability**
-
-Reasoning decisions are connected to stored telemetry and verifiable evidence IDs.
-
-**3. Human Oversight**
-
-Restricted operations are protected by approval requirements and policy enforcement.
-
-**4. Idempotent Execution**
-
-Repeated requests are protected through idempotency keys.
-
-**5. Transactional Reliability**
-
-The transactional outbox and Saga state machine coordinate reliable action execution.
-
-**6. Graceful Degradation**
-
-If the local LLM or telemetry services become unavailable, fallback mechanisms maintain testability.
-
-**7. Auditability**
-
-Incident outcomes and guardrail rejections are recorded for operational verification.
+The reset removes stored incidents, observations, idempotency keys, and outbox events.
 
 ---
 
-## ⚠️ 14. Known Limitations
+# 🔒 25. Engineering and Security Principles
 
-The current implementation has the following limitations:
+CHA-BAGAN OPS AI follows a set of principles intended to make Agentic AI suitable for controlled infrastructure operations.
 
-- **Simulated Cluster Mutations:** GitOps Pull Request creation and service-mesh mutations are simulated through the Saga state machine and transactional outbox. The platform does not directly modify a live Kubernetes or Argo CD cluster.
-- **Telemetry Degraded Mode:** When the Docker observability stack is unavailable, live HTTP queries to Prometheus, Loki, and Tempo fall back to a clearly labelled degraded mode.
-- **No Custom ML Training:** The system uses deterministic reasoning and pluggable LLM integration rather than training a custom machine learning model.
+### 25.1 Least Privilege
+
+The agent receives only the tools permitted by its configured allowlist.
+
+### 25.2 Evidence Before Action
+
+Remediation proposals are expected to reference verified operational evidence.
+
+### 25.3 Human Accountability
+
+Restricted actions remain subject to human authorization.
+
+### 25.4 Deterministic Safety
+
+Critical safety decisions are enforced by application code rather than relying solely on language-model instructions.
+
+### 25.5 Idempotent Operations
+
+Repeated write requests are protected against unintended duplication.
+
+### 25.6 Persistent State
+
+Important operational state is stored in the database for continuity and auditability.
+
+### 25.7 Graceful Degradation
+
+The system includes fallback behavior for unavailable LLM and observability services.
+
+### 25.8 Continuous Verification
+
+An executed action is not automatically treated as a successful recovery.
 
 ---
 
-## 🏆 15. Hackathon Project Information
+# ⚠️ 26. Known Limitations
 
-| Item | Details |
+Transparency about implementation boundaries is an important part of reliable engineering documentation.
+
+The current project has the following limitations:
+
+**1. Simulated Cluster and GitOps Mutations**
+
+GitOps Pull Request creation and service-mesh mutations are simulated through the Saga state machine and transactional outbox. The implementation does not directly modify a live Kubernetes or Argo CD cluster.
+
+**2. Telemetry Degraded Mode**
+
+When the Docker observability stack is unavailable, live HTTP queries to Prometheus, Loki, and Tempo fall back to a clearly labelled degraded mode.
+
+**3. No Custom ML Training**
+
+The platform does not train a custom machine learning model. It uses deterministic reasoning and pluggable LLM integration.
+
+**4. Local Demonstration Infrastructure**
+
+The documented default setup uses local infrastructure components. Production deployment would require additional infrastructure and operational configuration.
+
+---
+
+# 🔮 27. Future Development Possibilities
+
+The following are potential future extensions, not claims about currently implemented functionality.
+
+| Area | Possible Enhancement |
 |---|---|
-| Project | CHA-BAGAN OPS AI |
-| Organization | AI Builders Hackathon 2026 |
+| Kubernetes Integration | Connect remediation workflows to a live Kubernetes environment |
+| GitOps Automation | Integrate actual GitOps Pull Request workflows |
+| Advanced RCA | Introduce additional dependency-aware attribution techniques |
+| Historical Analytics | Analyze long-term incident patterns |
+| Predictive Reliability | Explore forecasting of reliability degradation |
+| Multi-Cluster Support | Coordinate incident management across clusters |
+| Advanced Observability | Expand telemetry integrations |
+| Operational Analytics | Provide deeper incident and recovery analytics |
+| Approval Workflows | Extend approval and escalation integrations |
+
+These enhancements could extend the system beyond the current hackathon demonstration.
+
+---
+
+# 📚 28. Technical Glossary
+
+| Term | Meaning |
+|---|---|
+| Agentic AI | AI capable of reasoning through tasks and coordinating permitted actions |
+| Service Mesh | Infrastructure layer managing service-to-service communication |
+| Microservices | Application architecture composed of independent services |
+| Incident Commander | System coordinating incident investigation and response |
+| SLI | Service Level Indicator; a measurement of actual service behavior |
+| SLO | Service Level Objective; a target reliability level |
+| Error Budget | Permitted unreliability under an SLO |
+| Burn Rate | Speed of error-budget consumption |
+| RCA | Root Cause Analysis |
+| OTLP | OpenTelemetry Protocol |
+| Distributed Tracing | Tracking requests across interconnected services |
+| Guardrail | A mechanism restricting unsafe or unauthorized behavior |
+| Idempotency | Property that prevents repeated operations from creating unintended duplicate effects |
+| Transactional Outbox | Pattern for persistently recording events alongside database state |
+| Saga | Pattern for coordinating multi-step operations |
+| Circuit Breaker | Mechanism that prevents repeated calls to an unhealthy dependency |
+| RBAC | Role-Based Access Control |
+| HA | High Availability |
+| Degraded Mode | Reduced-functionality operation when a dependency is unavailable |
+| Prompt Injection | Malicious instructions embedded in untrusted input |
+| Human-in-the-Loop | Human participation in authorization or decision-making |
+
+---
+
+# 🏆 29. Hackathon Information
+
+| Attribute | Details |
+|---|---|
+| Project Name | CHA-BAGAN OPS AI |
+| Competition | AI Builders Hackathon 2026 |
 | Event | Grand Finale |
-| Problem Context | Kolapata Pay Ltd. |
-| Project Domain | Agentic AI / DevOps / Site Reliability Engineering |
-| Architecture | Bounded Agentic AI Incident Commander |
-| Coverage | Part I and Part II |
-| Core Focus | Intelligent Incident Management and Safe Remediation |
+| Problem Environment | Kolapata Pay Ltd. |
+| Domain | Agentic AI / DevOps / Site Reliability Engineering |
+| System Type | Bounded Agentic AI Incident Commander |
+| Core Architecture | Evidence-Driven Incident Management |
+| Requirement Coverage | Part I and Part II |
+| Main Focus | Safe, Intelligent and Verifiable Incident Response |
 
 ---
 
-## 📚 16. Acknowledgement & Attribution
+# 🙌 30. Acknowledgement
 
-This project was developed for the **AI Builders Hackathon 2026 Grand Finale**.
+CHA-BAGAN OPS AI was developed for the **AI Builders Hackathon 2026 Grand Finale**.
 
-The scenarios, fixtures, telemetry stack configurations, and acceptance definitions are derived from the official hackathon problem statement for **CHA-BAGAN OPS AI – Kolapata Pay Ltd.**
+The project's scenarios, fixtures, telemetry stack configurations, and acceptance definitions are derived from the official hackathon problem statement for **CHA-BAGAN OPS AI – Kolapata Pay Ltd.**
+
+We acknowledge the organizers and everyone involved in providing the challenge that allowed us to explore the intersection of Agentic AI, distributed infrastructure, reliability engineering, and operational safety.
 
 ---
 
-## 🌱 Final Thoughts
+# 🌿 Our Engineering Philosophy
 
-**CHA-BAGAN OPS AI is not just an AI-powered monitoring dashboard. It is a bounded, evidence-driven incident response system.**
+> **Intelligence without control is a risk. Automation without verification is incomplete.**
 
-By combining distributed observability, deterministic reliability engineering, pluggable AI reasoning, and code-enforced safety mechanisms, the platform demonstrates how Agentic AI can assist modern infrastructure teams without sacrificing operational control.
+CHA-BAGAN OPS AI demonstrates an approach in which intelligent reasoning and deterministic engineering work together.
 
-Our central philosophy:
+Rather than treating AI as an unrestricted infrastructure operator, the platform positions AI as a bounded incident commander that investigates operational problems, generates evidence-supported decisions, follows authorization policies, and verifies the outcome of permitted actions.
 
-> **Intelligence without control is a risk. Automation without verification is incomplete. CHA-BAGAN OPS AI brings intelligence, control, and verification together.**
+Our objective is not simply to automate incident response.
+
+It is to demonstrate how AI-assisted operational intelligence can be made more accountable, explainable, resilient, and safe.
 
 ---
 
 <p align="center">
-  **CHA-BAGAN OPS AI**
-  <br/>
-  *Observe Intelligently. Decide Safely. Recover Reliably.*
+
+# 🌿 CHA-BAGAN OPS AI
+
+### OBSERVE INTELLIGENTLY. DECIDE SAFELY. RECOVER RELIABLY.
+
+**Bounded Agentic Intelligence for Reliable Distributed Systems**
+
+*AI Builders Hackathon 2026 — Grand Finale*
+
 </p>
