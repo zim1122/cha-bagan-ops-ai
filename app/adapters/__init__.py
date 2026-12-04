@@ -1,0 +1,2 @@
+"""Outbound and inbound adapters."""
+

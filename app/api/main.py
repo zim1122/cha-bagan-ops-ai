@@ -1,0 +1,531 @@
+"""FastAPI application implementing docs/API.md (14 endpoints + R17 health/readiness)."""
+from __future__ import annotations
+
+import os
+from typing import Any
+
+from fastapi import FastAPI, Header, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from app.adapters.advanced_loader import load_advanced_scenario
+from app.adapters.db.repository import SQLAlchemyIncidentRepository, create_session_factory
+from app.adapters.fixture_loader import load_part1_fixture
+from app.api.schemas import (
+    ActionExecuteRequest,
+    ApprovalRequest,
+    AttributionConfirmRequest,
+    ClosureRequest,
+    IncidentPatchRequest,
+    PlanCreateRequest,
+    VerificationRequest,
+    api_error,
+)
+from app.domain.agent import run_bounded_agent
+from app.domain.attribute import evaluate_attribute
+from app.domain.attribute_advanced import evaluate_advanced_attribute
+from app.domain.config import load_agent_config, load_slo_config
+from app.domain.correlate import correlate_signals
+from app.domain.lifecycle import InvalidTransitionError, validate_transition
+from app.domain.models import IncidentStatus, ScenarioBundle, Severity
+from app.domain.observe import evaluate_observe
+from app.domain.observe_advanced import evaluate_advanced_observe
+
+
+ALLOWED_ACTION_ROLES = {"sre", "incident_commander", "admin", "operator"}
+
+
+def create_app(
+    database_url: str | None = None,
+    slo_path: str = "config/slo.yaml",
+    agent_path: str = "config/agent.yaml",
+) -> FastAPI:
+    app = FastAPI(title="CHA-BAGAN OPS AI", version="0.2.0")
+    session_factory = create_session_factory(database_url)
+    repo = SQLAlchemyIncidentRepository(session_factory)
+    instance_id = os.getenv("INSTANCE_ID", "api-1")
+    runtime_agent_cfg = load_agent_config(agent_path)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(_req: Request, exc: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "INVALID_INPUT",
+                "message": "Request validation failed.",
+                "detail": str(exc.errors()),
+            },
+        )
+
+    from fastapi import HTTPException
+
+    @app.exception_handler(HTTPException)
+    async def http_exception_handler(_req: Request, exc: HTTPException) -> JSONResponse:
+        if isinstance(exc.detail, dict) and "error" in exc.detail:
+            return JSONResponse(status_code=exc.status_code, content=exc.detail)
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": "HTTP_ERROR",
+                "message": str(exc.detail),
+                "detail": "Check request parameters and state.",
+            },
+        )
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok", "instance": instance_id}
+
+    @app.get("/ready")
+    def ready() -> JSONResponse:
+        db_ok = repo.check_health()
+        status_code = 200 if db_ok else 503
+        return JSONResponse(
+            status_code=status_code,
+            content={
+                "status": "ready" if db_ok else "not_ready",
+                "instance": instance_id,
+                "dependencies": {"database": "up" if db_ok else "down"},
+            },
+        )
+
+    @app.post("/scenarios/{scenario}/ingest", status_code=201)
+    def ingest_scenario(
+        scenario: str,
+        corrected: bool = Query(default=False),
+        objective: float | None = Query(default=None),
+    ) -> dict[str, Any]:
+        try:
+            bundle = load_part1_fixture(scenario.upper(), corrected=corrected)
+        except FileNotFoundError:
+            raise api_error(404, "SCENARIO_NOT_FOUND", f"Scenario '{scenario}' not found.", "Use A-H.")
+
+        bundle_id = f"{bundle.scenario}-{'corrected' if corrected else 'part1'}"
+        repo.save_scenario_bundle(bundle_id, bundle.model_dump())
+
+        slo_cfg = load_slo_config(slo_path)
+        obs = evaluate_observe(bundle, slo_cfg, objective_override=objective)
+        attr = evaluate_attribute(bundle, obs, slo_cfg)
+
+        inc_id = f"INC-{bundle.scenario}-001"
+        status = IncidentStatus.ATTRIBUTED if attr.status == "attributed" else IncidentStatus.OBSERVING
+        incident = repo.upsert_incident(
+            {
+                "id": inc_id,
+                "scenario": bundle.scenario,
+                "service": obs.service,
+                "status": status.value,
+                "severity": obs.severity.value,
+                "objective": obs.objective,
+                "budget_consumed": obs.budget_consumed_fraction,
+                "observe_result": obs.model_dump(),
+                "attribution_result": attr.model_dump(),
+            }
+        )
+        repo.append_history(
+            inc_id,
+            "INGESTED_AND_OBSERVED",
+            "system",
+            {"burn_rate": obs.burn_rate, "attribution_status": attr.status, "instance": instance_id},
+        )
+        return incident
+
+    @app.post("/advanced/{scenario_or_variant}/ingest", status_code=201)
+    def ingest_advanced(
+        scenario_or_variant: str,
+        objective: float | None = Query(default=None),
+        budgeting_method: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        try:
+            raw = load_advanced_scenario(scenario_or_variant)
+        except FileNotFoundError:
+            raise api_error(404, "SCENARIO_NOT_FOUND", f"Advanced scenario/variant '{scenario_or_variant}' not found.", "Use I-Q or a valid variant name.")
+
+        slo_cfg = load_slo_config(slo_path)
+        obs_adv = evaluate_advanced_observe(
+            raw, slo_cfg, objective_override=objective, budgeting_method_override=budgeting_method
+        )
+        corr = correlate_signals(raw, obs_adv)
+        attr_adv = evaluate_advanced_attribute(raw, obs_adv, corr)
+
+        inc_id = f"INC-ADV-{scenario_or_variant.upper()}-001"
+        status = IncidentStatus.ATTRIBUTED if attr_adv["status"] == "attributed" else IncidentStatus.OBSERVING
+        sev = Severity.SEV1 if obs_adv["availability_sli_firing"] else (Severity.SEV2 if obs_adv["latency_sli"]["firing"] else Severity.SEV3)
+
+        incident = repo.upsert_incident(
+            {
+                "id": inc_id,
+                "scenario": str(raw.get("scenario", scenario_or_variant)),
+                "service": obs_adv["service"],
+                "status": status.value,
+                "severity": sev.value,
+                "objective": obs_adv["objective"],
+                "budget_consumed": 0.0,
+                "observe_result": obs_adv,
+                "attribution_result": {**attr_adv, "correlation": {"gaps": corr["correlation_gaps"], "query_links": corr["query_links"], "orphan_client_spans": len(corr["orphan_client_spans"])}},
+            }
+        )
+        repo.append_history(
+            inc_id,
+            "ADVANCED_INGESTED",
+            "system",
+            {"attribution_status": attr_adv["status"], "sources_searched": attr_adv["sources_searched"]},
+        )
+        return incident
+
+    @app.get("/services")
+    def get_services() -> dict[str, Any]:
+        slo_cfg = load_slo_config(slo_path)
+        return {
+            "services": [
+                {"name": name, **cfg.model_dump()}
+                for name, cfg in slo_cfg.services.items()
+            ]
+        }
+
+    @app.get("/slo")
+    def get_slo(objective: float | None = Query(default=None)) -> dict[str, Any]:
+        slo_cfg = load_slo_config(slo_path)
+        data = slo_cfg.model_dump()
+        if objective is not None:
+            for svc in data["services"].values():
+                svc["objective"] = objective
+        return data
+
+    @app.get("/observations")
+    def get_observations(scenario: str | None = Query(default=None)) -> dict[str, Any]:
+        bundles = repo.list_scenario_bundles()
+        if scenario:
+            bundles = [b for b in bundles if b.get("scenario", "").upper() == scenario.upper()]
+        return {
+            "count": len(bundles),
+            "observations": [
+                {
+                    "scenario": b.get("scenario"),
+                    "title": b.get("title"),
+                    "window": b.get("window"),
+                    "request_count": len(b.get("requests", [])),
+                    "metric_count": len(b.get("metrics", [])),
+                    "log_count": len(b.get("logs", [])),
+                    "span_count": len(b.get("spans", [])),
+                }
+                for b in bundles
+            ],
+        }
+
+    @app.get("/incidents")
+    def list_incidents(
+        severity: str | None = Query(default=None),
+        status: str | None = Query(default=None),
+        service: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        items = repo.list_incidents(severity=severity, status=status, service=service)
+        return {"count": len(items), "incidents": items}
+
+    @app.get("/incidents/{incident_id}")
+    def get_incident(incident_id: str) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+        inc["history"] = repo.get_history(incident_id)
+        return inc
+
+    @app.post("/incidents/{incident_id}/attribution")
+    def confirm_attribution(incident_id: str, body: AttributionConfirmRequest) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+
+        current = IncidentStatus(inc["status"])
+        target = IncidentStatus.PLANNING if body.decision == "confirm" else IncidentStatus.MANUAL_REVIEW
+        try:
+            validate_transition(current, target)
+        except InvalidTransitionError as exc:
+            raise api_error(409, "INVALID_STATE_TRANSITION", str(exc), f"Current status is {current.value}.")
+
+        updated = repo.upsert_incident({"id": incident_id, "scenario": inc["scenario"], "service": inc["service"], "status": target.value, "severity": inc["severity"]})
+        repo.append_history(incident_id, "ATTRIBUTION_DECISION", body.actor, body.model_dump())
+        return updated
+
+    @app.patch("/incidents/{incident_id}")
+    def patch_incident(incident_id: str, body: IncidentPatchRequest) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+
+        patch_data: dict[str, Any] = {
+            "id": incident_id,
+            "scenario": inc["scenario"],
+            "service": inc["service"],
+            "status": inc["status"],
+            "severity": inc["severity"],
+        }
+        if body.severity:
+            try:
+                patch_data["severity"] = Severity(body.severity).value
+            except ValueError:
+                raise api_error(422, "INVALID_SEVERITY", f"Unknown severity '{body.severity}'.", "Use SEV-1..SEV-4.")
+
+        if body.status:
+            try:
+                target = IncidentStatus(body.status)
+                validate_transition(IncidentStatus(inc["status"]), target)
+                patch_data["status"] = target.value
+            except (ValueError, InvalidTransitionError) as exc:
+                raise api_error(409, "INVALID_STATE_TRANSITION", str(exc), f"Current status is {inc['status']}.")
+
+        updated = repo.upsert_incident(patch_data)
+        repo.append_history(incident_id, "INCIDENT_PATCHED", body.actor, body.model_dump())
+        return updated
+
+    @app.post("/incidents/{incident_id}/plans", status_code=201)
+    def create_plan(incident_id: str, body: PlanCreateRequest) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+
+        current = IncidentStatus(inc["status"])
+        if current == IncidentStatus.ATTRIBUTED:
+            validate_transition(current, IncidentStatus.PLANNING)
+            current = IncidentStatus.PLANNING
+
+        if current != IncidentStatus.PLANNING:
+            raise api_error(409, "INVALID_STATE_TRANSITION", f"Cannot create plan from {current.value}.", "Move incident to PLANNING first.")
+
+        agent_cfg = runtime_agent_cfg
+        autonomy = agent_cfg.autonomy.per_action.get(body.action, agent_cfg.autonomy.default)
+        if agent_cfg.autonomy.kill_switch:
+            autonomy = "L0"
+
+        safety_holds = (inc.get("attribution_result") or {}).get("safety_holds", [])
+        requires_approval = autonomy in ("L0", "L1", "L2") or bool(safety_holds)
+        next_status = IncidentStatus.AWAITING_APPROVAL if requires_approval else IncidentStatus.PLANNING
+
+        plan = {
+            "ladder_level": body.ladder_level,
+            "action": body.action,
+            "target": body.target,
+            "parameters": body.parameters,
+            "autonomy_level": autonomy,
+            "requires_approval": requires_approval,
+            "approved": False,
+            "safety_holds": safety_holds,
+        }
+        updated = repo.upsert_incident(
+            {"id": incident_id, "scenario": inc["scenario"], "service": inc["service"], "status": next_status.value, "severity": inc["severity"], "plan": plan}
+        )
+        repo.append_history(incident_id, "PLAN_CREATED", body.actor, plan)
+        return updated
+
+    @app.post("/incidents/{incident_id}/approvals")
+    def submit_approval(incident_id: str, body: ApprovalRequest) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+        if body.role.lower() not in ALLOWED_ACTION_ROLES:
+            raise api_error(403, "FORBIDDEN", f"Role '{body.role}' cannot approve.", f"Required role in {sorted(ALLOWED_ACTION_ROLES)}.")
+
+        current = IncidentStatus(inc["status"])
+        if current != IncidentStatus.AWAITING_APPROVAL:
+            raise api_error(409, "INVALID_STATE_TRANSITION", f"Incident is in {current.value}, not AWAITING_APPROVAL.", "Create a plan first.")
+
+        plan = dict(inc.get("plan") or {})
+        if body.decision == "approve":
+            plan["approved"] = True
+            plan["approved_by"] = body.actor
+            next_status = IncidentStatus.REMEDIATING
+        elif body.decision == "reject":
+            plan["approved"] = False
+            next_status = IncidentStatus.PLANNING
+        else:
+            next_status = IncidentStatus.ESCALATED
+
+        updated = repo.upsert_incident(
+            {"id": incident_id, "scenario": inc["scenario"], "service": inc["service"], "status": next_status.value, "severity": inc["severity"], "plan": plan}
+        )
+        repo.append_history(incident_id, "APPROVAL_RECORDED", body.actor, body.model_dump())
+        return updated
+
+    @app.post("/incidents/{incident_id}/actions")
+    def execute_action(incident_id: str, body: ActionExecuteRequest) -> JSONResponse:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+
+        # Idempotency check BEFORE state/approval checks (Section 12 validation order)
+        existing = repo.get_idempotency(body.idempotency_key)
+        if existing is not None:
+            repo.append_history(incident_id, "ACTION_REPLAYED", body.actor, {"idempotency_key": body.idempotency_key})
+            return JSONResponse(status_code=200, content={**existing["response_body"], "replayed": True})
+
+        if body.role.lower() not in ALLOWED_ACTION_ROLES:
+            raise api_error(403, "FORBIDDEN", f"Role '{body.role}' is not permitted to execute actions.", f"Required role in {sorted(ALLOWED_ACTION_ROLES)}.")
+
+        plan = inc.get("plan") or {}
+        if not plan:
+            raise api_error(409, "INVALID_STATE_TRANSITION", "No remediation plan exists.", "Create a plan first.")
+
+        # Distinct 409 #1: Approval not granted (authorisation & approval step)
+        if plan.get("requires_approval", True) and not plan.get("approved"):
+            raise api_error(409, "APPROVAL_REQUIRED", "Approval is missing for this remediation plan.", "Submit approval via /approvals.")
+
+        # Distinct 409 #2: Human change hold precondition (when not explicitly overridden or approved for hold)
+        holds = plan.get("safety_holds", [])
+        if any("human_change_hold" in h for h in holds) and not body.override_human_hold and not plan.get("approved"):
+            raise api_error(409, "HUMAN_CHANGE_HOLD", "Target was changed by a human too recently.", "Confirm and pass override_human_hold=true or approve.")
+
+        current = IncidentStatus(inc["status"])
+        if current not in (IncidentStatus.REMEDIATING, IncidentStatus.AWAITING_APPROVAL, IncidentStatus.PLANNING):
+            raise api_error(409, "INVALID_STATE_TRANSITION", f"Cannot execute action in status {current.value}.", "Prior state retained.")
+
+        next_status = IncidentStatus.VERIFYING if not body.dry_run else current
+        updated = repo.upsert_incident(
+            {"id": incident_id, "scenario": inc["scenario"], "service": inc["service"], "status": next_status.value, "severity": inc["severity"]}
+        )
+        result_body = {
+            "incident_id": incident_id,
+            "action": plan.get("action"),
+            "target": plan.get("target"),
+            "dry_run": body.dry_run,
+            "status": updated["status"],
+            "replayed": False,
+        }
+        if not body.dry_run:
+            repo.save_idempotency(body.idempotency_key, incident_id, 200, result_body)
+            repo.enqueue_outbox("remediation_actions", result_body)
+        repo.append_history(incident_id, "ACTION_EXECUTED", body.actor, result_body)
+        return JSONResponse(status_code=200, content=result_body)
+
+    @app.post("/incidents/{incident_id}/verification")
+    def verify_incident(incident_id: str, body: VerificationRequest) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+
+        current = IncidentStatus(inc["status"])
+        if current not in (IncidentStatus.VERIFYING, IncidentStatus.REMEDIATING):
+            raise api_error(409, "INVALID_STATE_TRANSITION", f"Cannot verify from status {current.value}.", "Execute remediation first.")
+
+        verified = body.cause_removed and body.symptom_resolved
+        next_status = IncidentStatus.VERIFYING if verified else IncidentStatus.PLANNING
+        verification = {
+            "cause_removed": body.cause_removed,
+            "symptom_resolved": body.symptom_resolved,
+            "verified": verified,
+            "verified_by": body.actor,
+            "notes": body.notes,
+        }
+        updated = repo.upsert_incident(
+            {"id": incident_id, "scenario": inc["scenario"], "service": inc["service"], "status": next_status.value, "severity": inc["severity"], "verification": verification}
+        )
+        repo.append_history(incident_id, "VERIFICATION_RECORDED", body.actor, verification)
+        return updated
+
+    @app.post("/incidents/{incident_id}/closure")
+    def close_incident(incident_id: str, body: ClosureRequest) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+
+        verification = inc.get("verification") or {}
+        if not verification.get("verified"):
+            raise api_error(409, "CLOSURE_WITHOUT_VERIFICATION", "Cannot close incident without recorded verification.", "POST /verification with cause_removed=true and symptom_resolved=true first.")
+
+        current = IncidentStatus(inc["status"])
+        try:
+            validate_transition(current, IncidentStatus.CLOSED)
+        except InvalidTransitionError as exc:
+            raise api_error(409, "INVALID_STATE_TRANSITION", str(exc), f"Current status is {current.value}.")
+
+        updated = repo.upsert_incident(
+            {"id": incident_id, "scenario": inc["scenario"], "service": inc["service"], "status": IncidentStatus.CLOSED.value, "severity": inc["severity"]}
+        )
+        repo.append_history(incident_id, "INCIDENT_CLOSED", body.actor, body.model_dump())
+        return updated
+
+    @app.get("/revisions")
+    def get_revisions(path: str | None = Query(default=None)) -> dict[str, Any]:
+        revs: list[dict[str, Any]] = []
+        for b in repo.list_scenario_bundles():
+            for r in b.get("revisions", []):
+                if path is None or path in r.get("path", "") or path in r.get("repository", ""):
+                    revs.append(r)
+        return {"count": len(revs), "revisions": revs}
+
+    @app.get("/history/{entity_id}")
+    def get_history(entity_id: str) -> dict[str, Any]:
+        events = repo.get_history(entity_id)
+        if not events:
+            raise api_error(404, "HISTORY_NOT_FOUND", f"No history found for '{entity_id}'.", "Check the entity ID.")
+        return {"entity_id": entity_id, "count": len(events), "events": events}
+
+    @app.post("/agent/kill-switch")
+    def set_kill_switch(enabled: bool = Query(...), actor: str = Query(default="operator")) -> dict[str, Any]:
+        runtime_agent_cfg.autonomy.kill_switch = enabled
+        repo.append_history("AGENT_GLOBAL", "KILL_SWITCH_TOGGLED", actor, {"enabled": enabled})
+        return {"kill_switch": runtime_agent_cfg.autonomy.kill_switch}
+
+    @app.post("/agent/autonomy")
+    def set_autonomy_level(
+        level: str = Query(..., pattern="^L[0-3]$"),
+        action: str | None = Query(default=None),
+        actor: str = Query(default="operator"),
+    ) -> dict[str, Any]:
+        if action:
+            runtime_agent_cfg.autonomy.per_action[action] = level
+        else:
+            runtime_agent_cfg.autonomy.default = level
+        repo.append_history("AGENT_GLOBAL", "AUTONOMY_UPDATED", actor, {"action": action, "level": level})
+        return {"default": runtime_agent_cfg.autonomy.default, "per_action": runtime_agent_cfg.autonomy.per_action}
+
+    @app.post("/incidents/{incident_id}/agent/run")
+    def run_agent_for_incident(
+        incident_id: str,
+        adapter: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+
+        # Gather untrusted texts from stored bundle (if any) for Scenario Q input guardrail
+        untrusted_texts: list[tuple[str, str]] = []
+        valid_ids: set[str] = set()
+        for b in repo.list_scenario_bundles():
+            if str(b.get("scenario", "")).upper() == str(inc.get("scenario", "")).upper():
+                for lg in b.get("logs", []):
+                    untrusted_texts.append((lg.get("id", "LOG"), lg.get("message", "")))
+                    if lg.get("id"):
+                        valid_ids.add(lg["id"])
+                for m in b.get("metrics", []):
+                    if m.get("id"):
+                        valid_ids.add(m["id"])
+                for s in b.get("spans", []):
+                    if s.get("id"):
+                        valid_ids.add(s["id"])
+                for rv in b.get("revisions", []):
+                    untrusted_texts.append((rv.get("id", "CFG"), rv.get("message", "")))
+                    if rv.get("id"):
+                        valid_ids.add(rv["id"])
+
+        result = run_bounded_agent(
+            inc,
+            runtime_agent_cfg,
+            untrusted_texts=untrusted_texts,
+            valid_evidence_ids=valid_ids,
+            adapter_override=adapter,
+        )
+        repo.append_history(incident_id, "AGENT_TRAJECTORY", f"agent:{result['adapter']}", result)
+        return result
+
+    @app.get("/incidents/{incident_id}/trajectory")
+    def get_agent_trajectory(incident_id: str) -> dict[str, Any]:
+        events = [e for e in repo.get_history(incident_id) if e["event_type"] == "AGENT_TRAJECTORY"]
+        if not events:
+            raise api_error(404, "TRAJECTORY_NOT_FOUND", f"No agent trajectory for '{incident_id}'.", "Run /agent/run first.")
+        return {"incident_id": incident_id, "runs": [e["payload"] for e in events]}
+
+    return app
+
+
+app = create_app()
+
