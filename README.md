@@ -6,7 +6,7 @@
 Collect → Observe → Correlate → Attribute → Decide → Remediate → Verify → Learn
 ```
 
----
+--- 
 
 ## 1. Prerequisites & Quickstart
 
