@@ -1907,6 +1907,617 @@ Our engineering philosophy is built on three principles:
 
 By bringing these principles together, CHA-BAGAN OPS AI presents a practical approach to safer and more explainable AI-assisted incident management.
 
+### Review questions
+
+- What observable result proves that incident report is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 67. Operator feedback
+
+Capture corrections with supporting evidence. Do not learn permissions or expand tool access from free-form feedback.
+
+### Engineering checklist
+
+- Identify the source modules that implement operator feedback.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that operator feedback is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 68. Control-plane metrics
+
+Track incident volume, investigation delay, approval wait, remediation time, verification time, fallback rate, and outbox age.
+
+### Engineering checklist
+
+- Identify the source modules that implement control-plane metrics.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that control-plane metrics is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 69. Troubleshooting
+
+Check health, readiness, logs, database path, ports, Nginx, workers, Collector, backends, fixture time range, and adapter mode.
+
+### Engineering checklist
+
+- Identify the source modules that implement troubleshooting.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that troubleshooting is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 70. Release management
+
+Tag revisions, test scenarios, validate config, prepare rollback criteria, and distinguish software rollback from service remediation.
+
+### Engineering checklist
+
+- Identify the source modules that implement release management.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that release management is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 71. Disaster recovery
+
+Define backup cadence, encryption, restore tests, recovery objectives, audit retention, and safe worker restart procedures.
+
+### Engineering checklist
+
+- Identify the source modules that implement disaster recovery.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that disaster recovery is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 72. Accessibility
+
+Use text labels, keyboard navigation, readable contrast, clear timestamps, and understandable denial messages.
+
+### Engineering checklist
+
+- Identify the source modules that implement accessibility.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that accessibility is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 73. Threat modeling
+
+Map assets, trust boundaries, malicious telemetry, stolen credentials, replay, database tampering, and control-plane denial of service.
+
+### Engineering checklist
+
+- Identify the source modules that implement threat modeling.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that threat modeling is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 74. Supply chain
+
+Pin dependencies, review updates, scan vulnerabilities, verify container sources, protect CI credentials, and remove unused packages.
+
+### Engineering checklist
+
+- Identify the source modules that implement supply chain.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that supply chain is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 75. Documentation
+
+Keep API, config, scenario, and setup references synchronized. Label implemented, simulated, and planned features clearly.
+
+### Engineering checklist
+
+- Identify the source modules that implement documentation.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that documentation is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 76. Hackathon demo
+
+Prepare one SLO scenario, one human-change hold, one GitOps conflict, one faulty model response, and a complete verification path.
+
+### Engineering checklist
+
+- Identify the source modules that implement hackathon demo.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that hackathon demo is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 77. Evaluation
+
+Assess arithmetic, evidence traceability, blast radius, safe refusal, idempotency, bounded loops, injection resistance, and verification.
+
+### Engineering checklist
+
+- Identify the source modules that implement evaluation.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that evaluation is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## 78. Implementation boundaries
+
+State the actual database, live telemetry integrations, simulated mutations, reasoning adapters, and fixture limitations honestly.
+
+### Engineering checklist
+
+- Identify the source modules that implement implementation boundaries.
+- Define the input schema and reject malformed or incomplete values.
+- Record source, timestamp, actor, and correlation identifiers where applicable.
+- Preserve enough state to explain the decision after an application restart.
+- Keep authorization and safety decisions in deterministic application code.
+- Treat external telemetry and free-text fields as untrusted input.
+- Distinguish measured facts, derived values, hypotheses, and operator decisions.
+- Make missing, stale, or contradictory evidence visible.
+- Define a safe outcome when a required dependency is unavailable.
+- Add positive tests for the expected behavior.
+- Add negative tests for malformed, missing, and contradictory inputs.
+- Add a regression test for every defect discovered during scenario replay.
+- Verify behavior when two API instances process related requests.
+- Record the policy or schema version used for the decision.
+- Document operational limits and known failure modes.
+
+### Review questions
+
+- What observable result proves that implementation boundaries is working?
+- What evidence would disprove the current hypothesis?
+- Which action must be refused when evidence is insufficient?
+- Which operator role is allowed to approve an exceptional action?
+- How can a reviewer reproduce the result from a clean local setup?
+
+### Acceptance criteria
+
+- No unsupported evidence identifier is accepted.
+- No missing measurement is silently represented as a healthy zero.
+- Duplicate requests do not create unintended duplicate side effects.
+- Unsafe actions are rejected before a write-capable tool is invoked.
+- The resulting state can be reconstructed from persisted records.
+- The operator can understand the decision and its limitations.
+
+---
+
+## Appendix A. Pull-request review template
+
+### Change summary
+
+- What behavior changes?
+- Which requirement or scenario does the change address?
+- Is the change implemented, simulated, or planned?
+
+### Safety review
+
+- Does this change add a write-capable tool?
+- Is the tool explicitly allowlisted?
+- Are role, autonomy, approval, budget, and kill-switch checks enforced server-side?
+- Is execution idempotent across API instances?
+- Can the agent stop safely when a dependency fails?
+
+### Evidence and verification review
+
+- Are evidence identifiers validated against persisted observations?
+- Are SLO numerator and denominator semantics documented?
+- Are symptom recovery and cause removal checked separately?
+- Are stale or missing telemetry conditions visible?
+- Are before-and-after measurements retained?
+
+### Test and documentation review
+
+- Are unit, policy, scenario, and negative tests included?
+- Are commands accurate for supported environments?
+- Are simulated and live integrations clearly distinguished?
+- Are secrets and private data absent from examples?
+
+---
+
+## Appendix B. Incident review template
+
+### Summary
+
+- Incident identifier:
+- Start and end time:
+- Affected services and routes:
+- User-visible impact:
+- SLO impact:
+
+### Investigation
+
+- Which signal first indicated a problem?
+- Which telemetry sources were available?
+- Which sources were delayed or missing?
+- What was the leading hypothesis?
+- Which evidence supported or contradicted it?
+
+### Response and verification
+
+- Which actions were proposed and why?
+- Which safety policies applied?
+- Was approval required?
+- Which actions were executed, rejected, or abandoned?
+- Did user-visible health recover?
+- Was the suspected cause removed?
+- What residual risk remains?
+
+### Follow-up
+
+- Which regression test should be added?
+- Which alert or dashboard should be improved?
+- Which runbook needs clarification?
+- Who owns each follow-up item?
+
+---
+
+## Appendix C. Data dictionary documentation targets
+
+| Data group | Meaning | Validation concern |
+|---|---|---|
+| Incident identity | Stable incident and environment identifiers | Uniqueness and scope |
+| Lifecycle | Current state and transition history | Allowed transitions |
+| Evidence | Source, timestamp, payload reference, provenance | Integrity and freshness |
+| SLO result | Objective, window, numerator, denominator, burn rate | Counting semantics |
+| Attribution | Hypothesis, evidence links, confidence, alternatives | Unsupported causality |
+| Blast radius | Affected services, routes, dependencies, uncertainty | Provenance and freshness |
+| Proposal | Action, target, rationale, preconditions, verification | Schema and allowlist |
+| Approval | Actor, role, decision, proposal version, timestamp | Authorization |
+| Execution | Idempotency key, attempt, result, external reference | Duplicate suppression |
+| Verification | Measurements, coverage, cause check, symptom check | Independent evidence |
+| Audit | Actor, policy version, event, correlation identifier | Traceability |
+
+---
+
+## Appendix D. Documentation maintenance policy
+
+1. Prefer small, reviewable documentation changes.
+2. Keep the README focused on onboarding, architecture, and common workflows.
+3. Move lengthy operational procedures into dedicated runbooks when appropriate.
+4. Link to source files rather than duplicating large code blocks.
+5. Keep endpoint examples synchronized with FastAPI route definitions.
+6. Keep configuration examples synchronized with validation schemas.
+7. Keep scenario expectations synchronized with fixtures and tests.
+8. Label every planned integration that is not yet implemented.
+9. Never publish customer data, credentials, or private infrastructure addresses.
+10. Review documentation after every major architecture change.
 ---
 
 <p align="center">
