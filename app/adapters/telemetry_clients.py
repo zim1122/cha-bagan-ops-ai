@@ -5,32 +5,9 @@ from typing import Any
 
 import httpx
 
+from app.domain.correlate import normalize_span_attributes
 
-def normalize_span_attributes(attrs: list[dict[str, Any]] | dict[str, Any]) -> dict[str, Any]:
-    """Anti-corruption layer: normalize OTLP KeyValue list or dict and unify http.status_code."""
-    out: dict[str, Any] = {}
-    if isinstance(attrs, dict):
-        out = dict(attrs)
-    elif isinstance(attrs, list):
-        for item in attrs:
-            key = item.get("key")
-            val_obj = item.get("value", {})
-            if not key or not isinstance(val_obj, dict):
-                continue
-            for vkey in ("stringValue", "intValue", "doubleValue", "boolValue"):
-                if vkey in val_obj:
-                    val = val_obj[vkey]
-                    if vkey == "intValue":
-                        val = int(val)
-                    out[key] = val
-                    break
-
-    # Semconv normalization: copy http.status_code -> http.response.status_code
-    if "http.status_code" in out and "http.response.status_code" not in out:
-        out["http.response.status_code"] = out["http.status_code"]
-    if "http.response.status_code" in out and "http.status_code" not in out:
-        out["http.status_code"] = out["http.response.status_code"]
-    return out
+__all__ = ["TelemetryQueryClient", "normalize_span_attributes"]
 
 
 class TelemetryQueryClient:

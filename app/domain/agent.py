@@ -5,8 +5,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import httpx
-
 from app.domain.config import AgentConfig
 from app.domain.guardrails import (
     BudgetTracker,
@@ -16,20 +14,7 @@ from app.domain.guardrails import (
     validate_tool_call,
 )
 from app.domain.safety_chain import SafetyContext, evaluate_safety_chain
-
-
-def _call_ollama(prompt: str, agent_config: AgentConfig) -> str:
-    """Call local Ollama endpoint; raises on network/timeout so circuit breaker can fall back."""
-    endpoint = agent_config.reasoning.llm.endpoint.rstrip("/")
-    model = agent_config.reasoning.llm.model
-    timeout = agent_config.reasoning.llm.timeout_seconds
-    with httpx.Client(timeout=timeout) as client:
-        r = client.post(
-            f"{endpoint}/api/generate",
-            json={"model": model, "prompt": prompt, "stream": False, "format": "json"},
-        )
-        r.raise_for_status()
-        return r.json().get("response", "{}")
+from app.ports.reasoning import LLMCaller
 
 
 def run_bounded_agent(
@@ -39,6 +24,7 @@ def run_bounded_agent(
     valid_evidence_ids: set[str] | None = None,
     adapter_override: str | None = None,
     faults_path: str | Path = "fixtures/agentic/llm-faults.json",
+    llm_caller: LLMCaller | None = None,
 ) -> dict[str, Any]:
     """Execute the bounded agent loop with 5-layer guardrails, safety chain, and trajectory recording."""
     adapter = adapter_override or agent_config.reasoning.adapter
@@ -151,7 +137,9 @@ def run_bounded_agent(
                 f"Valid evidence IDs: {sorted(evidence_pool)}. "
                 "Return JSON with keys: ladder_level, action, target, evidence, idempotency_key."
             )
-            raw_llm = _call_ollama(prompt, agent_config)
+            if llm_caller is None:
+                raise RuntimeError("No LLM caller adapter wired")
+            raw_llm = llm_caller(prompt, agent_config)
             accepted_plan = validate_model_output(raw_llm, evidence_pool, agent_config)
             trajectory.append({"step": 2, "event": "LLM_PLAN_VALIDATED", "plan": accepted_plan})
         except Exception as exc:

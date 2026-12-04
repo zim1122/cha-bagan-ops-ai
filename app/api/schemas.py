@@ -36,6 +36,14 @@ class PlanCreateRequest(BaseModel):
     parameters: dict[str, Any] = Field(default_factory=dict)
 
 
+class PlanEditRequest(BaseModel):
+    action: str | None = None
+    target: str | None = None
+    parameters: dict[str, Any] | None = None
+    actor: str = Field(..., min_length=1)
+    rationale: str = Field(..., min_length=1)
+
+
 class ApprovalRequest(BaseModel):
     decision: str = Field(..., pattern="^(approve|reject|escalate)$")
     actor: str = Field(..., min_length=1)

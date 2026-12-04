@@ -71,10 +71,10 @@ class IdempotencyGuard:
 class AutonomyLevelGuard:
     name = "autonomy_level"
     def check(self, ctx: SafetyContext) -> tuple[bool, str]:
-        if ctx.autonomy_level in ("L0", "L1"):
-            return False, f"Autonomy level {ctx.autonomy_level} does not permit execution without human approval."
-        if ctx.autonomy_level == "L2" and not ctx.approved:
-            return False, "Autonomy level L2 requires named human approval before execution."
+        if ctx.autonomy_level == "L0":
+            return False, "Autonomy level L0 (observe only) does not permit execution."
+        if ctx.autonomy_level in ("L1", "L2") and not ctx.approved:
+            return False, f"Autonomy level {ctx.autonomy_level} requires named human approval before execution."
         return True, f"autonomy_{ctx.autonomy_level}_permitted"
 
 

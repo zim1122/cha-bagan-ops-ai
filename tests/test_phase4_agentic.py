@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.adapters.advanced_loader import load_advanced_scenario
+from app.adapters.llm_client import call_ollama
 from app.api.main import create_app
 from app.domain.agent import run_bounded_agent
 from app.domain.attribute_advanced import evaluate_advanced_attribute
@@ -84,6 +85,7 @@ def test_safety_chain_sync_window_and_llm_circuit_breaker() -> None:
         {"id": "INC-CB-001", "service": "payments-api"},
         agent_cfg,
         adapter_override="llm",
+        llm_caller=call_ollama,
     )
     assert res["degraded_reason"] is not None
     assert "circuit breaker" in res["degraded_reason"]

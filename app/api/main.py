@@ -2,15 +2,17 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.adapters.advanced_loader import load_advanced_scenario
 from app.adapters.db.repository import SQLAlchemyIncidentRepository, create_session_factory
 from app.adapters.fixture_loader import load_part1_fixture
+from app.adapters.llm_client import call_ollama
 from app.api.schemas import (
     ActionExecuteRequest,
     ApprovalRequest,
@@ -18,6 +20,7 @@ from app.api.schemas import (
     ClosureRequest,
     IncidentPatchRequest,
     PlanCreateRequest,
+    PlanEditRequest,
     VerificationRequest,
     api_error,
 )
@@ -27,9 +30,12 @@ from app.domain.attribute_advanced import evaluate_advanced_attribute
 from app.domain.config import load_agent_config, load_slo_config
 from app.domain.correlate import correlate_signals
 from app.domain.lifecycle import InvalidTransitionError, validate_transition
+from app.domain.meta_telemetry import SelfTelemetryRegistry
 from app.domain.models import IncidentStatus, ScenarioBundle, Severity
 from app.domain.observe import evaluate_observe
 from app.domain.observe_advanced import evaluate_advanced_observe
+from app.domain.remediate import analyze_gitops_hazards, run_remediation_saga
+from app.domain.verify import evaluate_verification
 
 
 ALLOWED_ACTION_ROLES = {"sre", "incident_commander", "admin", "operator"}
@@ -40,11 +46,12 @@ def create_app(
     slo_path: str = "config/slo.yaml",
     agent_path: str = "config/agent.yaml",
 ) -> FastAPI:
-    app = FastAPI(title="CHA-BAGAN OPS AI", version="0.2.0")
+    app = FastAPI(title="CHA-BAGAN OPS AI", version="1.0.0")
     session_factory = create_session_factory(database_url)
     repo = SQLAlchemyIncidentRepository(session_factory)
     instance_id = os.getenv("INSTANCE_ID", "api-1")
     runtime_agent_cfg = load_agent_config(agent_path)
+    self_telemetry = SelfTelemetryRegistry()
 
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(_req: Request, exc: RequestValidationError) -> JSONResponse:
@@ -71,6 +78,31 @@ def create_app(
                 "detail": "Check request parameters and state.",
             },
         )
+
+    @app.get("/", response_class=HTMLResponse)
+    @app.get("/ui", response_class=HTMLResponse)
+    def operator_ui() -> HTMLResponse:
+        ui_path = Path("app/ui/index.html")
+        return HTMLResponse(ui_path.read_text(encoding="utf-8"))
+
+    @app.get("/scenarios/catalog")
+    def scenario_catalog() -> dict[str, Any]:
+        return {
+            "part1": ["A", "B", "C", "D", "E", "F", "G", "H"],
+            "part2": ["I", "J", "K", "L", "M", "N", "O", "P", "Q"],
+            "variants": [
+                "ambient-waypoint",
+                "authorship-ambiguity",
+                "gitops-flux-slow",
+                "gitops-revert-conflict",
+                "gitops-sync-window",
+                "http2",
+                "latency-queueing",
+                "outlier-full",
+                "outlier-partial",
+                "stats-missing",
+            ],
+        }
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -122,6 +154,7 @@ def create_app(
                 "attribution_result": attr.model_dump(),
             }
         )
+        self_telemetry.record_span("ingest_part1", inc_id, status=status.value)
         repo.append_history(
             inc_id,
             "INGESTED_AND_OBSERVED",
@@ -165,6 +198,25 @@ def create_app(
                 "attribution_result": {**attr_adv, "correlation": {"gaps": corr["correlation_gaps"], "query_links": corr["query_links"], "orphan_client_spans": len(corr["orphan_client_spans"])}},
             }
         )
+        repo.save_scenario_bundle(
+            f"ADV-{scenario_or_variant.upper()}",
+            {
+                "scenario": str(raw.get("scenario", scenario_or_variant)),
+                "title": raw.get("title", ""),
+                "window": raw.get("window", {}),
+                "logs": [{"id": f"LOG-{i}", "message": lg["message"]} for i, lg in enumerate(corr["logs"], 1)],
+                "revisions": [
+                    {
+                        "id": f"CHG-{i}",
+                        "message": str(ev.get("message", "")),
+                        "path": str(ev.get("path", "")),
+                        "repository": str(ev.get("repo", "")),
+                    }
+                    for i, ev in enumerate(raw.get("change_events", []), 1)
+                ],
+            },
+        )
+        self_telemetry.record_span("ingest_advanced", inc_id, status=status.value)
         repo.append_history(
             inc_id,
             "ADVANCED_INGESTED",
@@ -317,6 +369,104 @@ def create_app(
         repo.append_history(incident_id, "PLAN_CREATED", body.actor, plan)
         return updated
 
+    @app.patch("/incidents/{incident_id}/plans")
+    def edit_plan(incident_id: str, body: PlanEditRequest) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+        if not inc.get("plan"):
+            raise api_error(409, "INVALID_STATE_TRANSITION", "No plan exists to edit.", "Create a plan first.")
+
+        plan = dict(inc["plan"])
+        prev = {
+            "action": plan.get("action"),
+            "target": plan.get("target"),
+            "parameters": plan.get("parameters"),
+        }
+        if body.action is not None:
+            plan["action"] = body.action
+        if body.target is not None:
+            plan["target"] = body.target
+        if body.parameters is not None:
+            plan["parameters"] = body.parameters
+        plan["edited"] = True
+        plan["approved"] = False
+        edits = list(plan.get("edits") or [])
+        edits.append(
+            {
+                "previous": prev,
+                "updated": {"action": plan["action"], "target": plan["target"], "parameters": plan["parameters"]},
+                "actor": body.actor,
+                "rationale": body.rationale,
+            }
+        )
+        plan["edits"] = edits
+
+        updated = repo.upsert_incident(
+            {
+                "id": incident_id,
+                "scenario": inc["scenario"],
+                "service": inc["service"],
+                "status": IncidentStatus.AWAITING_APPROVAL.value,
+                "severity": inc["severity"],
+                "plan": plan,
+            }
+        )
+        repo.append_history(incident_id, "PLAN_EDITED", body.actor, edits[-1])
+        return updated
+
+    @app.post("/incidents/{incident_id}/recompute")
+    def recompute_slo(
+        incident_id: str,
+        objective: float = Query(..., gt=0.0, lt=1.0),
+    ) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+
+        slo_cfg = load_slo_config(slo_path)
+        scen = str(inc["scenario"]).upper()
+        part1_bundle = None
+        for b in repo.list_scenario_bundles():
+            if str(b.get("scenario", "")).upper() == scen and "requests" in b:
+                part1_bundle = b
+                break
+
+        if part1_bundle is not None:
+            bundle = ScenarioBundle.model_validate(part1_bundle)
+            obs = evaluate_observe(bundle, slo_cfg, objective_override=objective)
+            updated = repo.upsert_incident(
+                {
+                    "id": incident_id,
+                    "scenario": inc["scenario"],
+                    "service": inc["service"],
+                    "status": inc["status"],
+                    "severity": obs.severity.value,
+                    "objective": obs.objective,
+                    "budget_consumed": obs.budget_consumed_fraction,
+                    "observe_result": obs.model_dump(),
+                }
+            )
+        else:
+            raw = load_advanced_scenario(inc["scenario"])
+            obs_adv = evaluate_advanced_observe(raw, slo_cfg, objective_override=objective)
+            sev = Severity.SEV1 if obs_adv["availability_sli_firing"] else (Severity.SEV2 if obs_adv["latency_sli"]["firing"] else Severity.SEV3)
+            updated = repo.upsert_incident(
+                {
+                    "id": incident_id,
+                    "scenario": inc["scenario"],
+                    "service": inc["service"],
+                    "status": inc["status"],
+                    "severity": sev.value,
+                    "objective": obs_adv["objective"],
+                    "observe_result": obs_adv,
+                }
+            )
+
+        self_telemetry.record_span("recompute_slo", incident_id)
+        repo.append_history(incident_id, "SLO_RECOMPUTED", "operator", {"objective": objective})
+        return updated
+
     @app.post("/incidents/{incident_id}/approvals")
     def submit_approval(incident_id: str, body: ApprovalRequest) -> dict[str, Any]:
         inc = repo.get_incident(incident_id)
@@ -406,15 +556,13 @@ def create_app(
         if current not in (IncidentStatus.VERIFYING, IncidentStatus.REMEDIATING):
             raise api_error(409, "INVALID_STATE_TRANSITION", f"Cannot verify from status {current.value}.", "Execute remediation first.")
 
-        verified = body.cause_removed and body.symptom_resolved
-        next_status = IncidentStatus.VERIFYING if verified else IncidentStatus.PLANNING
-        verification = {
-            "cause_removed": body.cause_removed,
-            "symptom_resolved": body.symptom_resolved,
-            "verified": verified,
-            "verified_by": body.actor,
-            "notes": body.notes,
-        }
+        verification = evaluate_verification(
+            cause_removed=body.cause_removed,
+            symptom_resolved_override=body.symptom_resolved,
+        )
+        verification["verified_by"] = body.actor
+        verification["notes"] = body.notes
+        next_status = IncidentStatus.VERIFYING if verification["verified"] else IncidentStatus.PLANNING
         updated = repo.upsert_incident(
             {"id": incident_id, "scenario": inc["scenario"], "service": inc["service"], "status": next_status.value, "severity": inc["severity"], "verification": verification}
         )
@@ -513,7 +661,16 @@ def create_app(
             untrusted_texts=untrusted_texts,
             valid_evidence_ids=valid_ids,
             adapter_override=adapter,
+            llm_caller=call_ollama,
         )
+        self_telemetry.record_span("agent_run", incident_id, status=result["status"])
+        if result["adapter"] == "llm":
+            self_telemetry.llm_calls += 1
+            if result.get("degraded_reason"):
+                self_telemetry.llm_failures += 1
+                self_telemetry.mark_degraded("llm", result["degraded_reason"])
+            else:
+                self_telemetry.clear_degraded("llm")
         repo.append_history(incident_id, "AGENT_TRAJECTORY", f"agent:{result['adapter']}", result)
         return result
 
@@ -523,6 +680,53 @@ def create_app(
         if not events:
             raise api_error(404, "TRAJECTORY_NOT_FOUND", f"No agent trajectory for '{incident_id}'.", "Run /agent/run first.")
         return {"incident_id": incident_id, "runs": [e["payload"] for e in events]}
+
+    @app.post("/incidents/{incident_id}/remediate/saga")
+    def remediate_with_saga(
+        incident_id: str,
+        idempotency_key: str = Query(...),
+        approved: bool = Query(default=False),
+        inject_failure_at_step: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+
+        plan = inc.get("plan") or {}
+        action = plan.get("action", "open_revert_pr")
+        target = plan.get("target", "DestinationRule/ledger-service")
+        autonomy = runtime_agent_cfg.autonomy.per_action.get(action, runtime_agent_cfg.autonomy.default)
+
+        raw_ctx: dict[str, Any] = {}
+        try:
+            raw_ctx = load_advanced_scenario(inc["scenario"])
+        except FileNotFoundError:
+            pass
+        hazards = analyze_gitops_hazards(raw_ctx)
+
+        saga_res = run_remediation_saga(
+            incident_id=incident_id,
+            action=action,
+            target=target,
+            field=plan.get("parameters", {}).get("field"),
+            to_value=plan.get("parameters", {}).get("to_value"),
+            idempotency_key=idempotency_key,
+            autonomy_level=autonomy,
+            approved=approved,
+            hazards=hazards,
+            inject_failure_at_step=inject_failure_at_step,
+        )
+        self_telemetry.record_span("remediate_saga", incident_id, status=saga_res["status"])
+        repo.append_history(incident_id, "REMEDIATION_SAGA", "system", saga_res)
+        return saga_res
+
+    @app.get("/telemetry/self")
+    def get_self_telemetry() -> dict[str, Any]:
+        return self_telemetry.snapshot()
+
+    @app.get("/health/deadman")
+    def get_deadman() -> dict[str, Any]:
+        return self_telemetry.deadman_status()
 
     return app
 

@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHA-BAGAN OPS AI — Incident Commander</title>
+  <style>
+    :root {
+      --bg: #0b1116;
+      --panel: #121b22;
+      --panel-alt: #17222b;
+      --border: #253644;
+      --text: #e6edf3;
+      --muted: #8b9eb0;
+      --accent: #2ea043;
+      --accent-soft: rgba(46, 160, 67, 0.16);
+      --warn: #d29922;
+      --warn-soft: rgba(210, 153, 34, 0.16);
+      --danger: #f85149;
+      --danger-soft: rgba(248, 81, 73, 0.16);
+      --info: #58a6ff;
+      --info-soft: rgba(88, 166, 255, 0.16);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .brand-tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: #56d364; border: 1px solid rgba(86, 211, 100, 0.35); }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--panel-alt); border: 1px solid var(--border); color: var(--muted); }
+    .pill.ok { color: #56d364; border-color: rgba(86, 211, 100, 0.4); background: var(--accent-soft); }
+    .pill.warn { color: #e3b341; border-color: rgba(227, 179, 65, 0.4); background: var(--warn-soft); }
+    .pill.danger { color: #ff7b72; border-color: rgba(248, 81, 73, 0.4); background: var(--danger-soft); }
+    .pill.info { color: #79c0ff; border-color: rgba(88, 166, 255, 0.4); background: var(--info-soft); }
+    button, select, input {
+      font-family: inherit;
+      font-size: 13px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      padding: 6px 10px;
+    }
+    button { cursor: pointer; font-weight: 600; transition: filter 0.15s; }
+    button:hover { filter: brightness(1.15); }
+    button.primary { background: #238636; border-color: #2ea043; }
+    button.danger { background: #b62324; border-color: #f85149; }
+    button.warn { background: #9e6a03; border-color: #d29922; }
+    button.ghost { background: transparent; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      min-height: calc(100vh - 58px);
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    aside {
+      border-right: 1px solid var(--border);
+      background: var(--panel);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    main {
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-x: auto;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .card h3 {
+      margin: 0 0 10px 0;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .kpi { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .kpi .label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .kpi .val { font-size: 18px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+
+    .incident-item {
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-alt);
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+    .incident-item.active { border-color: var(--info); box-shadow: 0 0 0 1px var(--info); }
+    .incident-item .top { display: flex; justify-content: space-between; font-weight: 700; font-size: 13px; }
+    .incident-item .sub { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    code, pre { font-family: var(--mono); font-size: 12px; }
+    pre {
+      background: #080d11;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      overflow-x: auto;
+      max-height: 240px;
+      margin: 6px 0 0 0;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+    .badge-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      max-width: 440px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      z-index: 50;
+      display: none;
+    }
+    .toast.show { display: block; }
+    .toast.err { border-color: var(--danger); background: #2a1215; }
+    .toast.ok { border-color: var(--accent); background: #102417; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span>CHA-BAGAN OPS AI</span>
+    <span class="brand-tag">Kolapata Pay · Mesh Commander</span>
+    <span id="healthBadge" class="pill">Checking...</span>
+    <span id="deadmanBadge" class="pill">Dead-Man: ...</span>
+    <span id="degradedBadge" class="pill danger hidden">DEGRADED MODE</span>
+  </div>
+  <div class="controls">
+    <label class="pill" style="display:flex;align-items:center;gap:6px;">
+      Autonomy:
+      <select id="autonomyAction">
+        <option value="">default</option>
+        <option value="open_revert_pr">open_revert_pr</option>
+        <option value="roll_back">roll_back</option>
+        <option value="retry_with_backoff">retry_with_backoff</option>
+      </select>
+      <select id="autonomyLevel">
+        <option value="L0">L0 Observe</option>
+        <option value="L1" selected>L1 Suggest</option>
+        <option value="L2">L2 Act w/ Approval</option>
+        <option value="L3">L3 Guardrailed</option>
+      </select>
+      <button onclick="updateAutonomy()">Set</button>
+    </label>
+    <button id="killBtn" class="danger" onclick="toggleKillSwitch()">Kill Switch: OFF</button>
+    <button onclick="toggleSelfTelemetry()">Self-Telemetry</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="card">
+      <h3>Ingest Scenario</h3>
+      <div class="row">
+        <select id="trackSelect" onchange="populateScenarios()" style="flex:1">
+          <option value="part1">Part I (A–H)</option>
+          <option value="part2">Part II (I–Q)</option>
+          <option value="variants">Variants (10)</option>
+        </select>
+        <select id="scenarioSelect" style="flex:1"></select>
+      </div>
+      <div class="row">
+        <label id="correctedWrap" style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;">
+          <input type="checkbox" id="correctedChk" checked /> Corrected (Sec 17)
+        </label>
+        <button class="primary" style="margin-left:auto;" onclick="ingestSelected()">Ingest</button>
+      </div>
+    </div>
+
+    <div class="card" style="flex:1;">
+      <h3>
+        <span>Incidents</span>
+        <select id="sevFilter" onchange="loadIncidents()" style="font-size:11px;padding:2px 6px;">
+          <option value="">ALL</option>
+          <option value="SEV-1">SEV-1</option>
+          <option value="SEV-2">SEV-2</option>
+          <option value="SEV-3">SEV-3</option>
+        </select>
+      </h3>
+      <div id="incidentList">Loading...</div>
+    </div>
+  </aside>
+
+  <main>
+    <div id="selfTelemetryPanel" class="card hidden">
+      <h3>
+        <span>Platform Self-Telemetry (R13)</span>
+        <button class="ghost" onclick="toggleSelfTelemetry()">Close</button>
+      </h3>
+      <pre id="selfTelemetryBody"></pre>
+    </div>
+
+    <div id="emptyState" class="card">
+      <h3>No Incident Selected</h3>
+      <p style="color:var(--muted);">Select or ingest a scenario from the left sidebar (e.g. <code>A</code>, <code>B</code>, <code>F</code>, <code>I</code>, <code>M</code>, <code>Q</code>, or a variant) to inspect SLO burn, evidence correlation, bounded agent guardrails, and GitOps Saga remediation.</p>
+    </div>
+
+    <div id="workspace" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <span id="incIdTitle" style="font-size:18px;font-weight:700;font-family:var(--mono);"></span>
+            <span id="incSev" class="pill"></span>
+            <span id="incStatus" class="pill info"></span>
+            <span id="incService" class="pill"></span>
+          </div>
+          <div class="row" style="margin:0;">
+            <span style="font-size:12px;color:var(--muted);">Recompute Objective:</span>
+            <button onclick="recomputeObjective(0.999)">99.9%</button>
+            <button onclick="recomputeObjective(0.995)">99.5%</button>
+            <button onclick="recomputeObjective(0.99)">99.0%</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Observe Card -->
+        <div class="card">
+          <h3><span>Observe (SLI & Exclusions)</span><span id="obsObjBadge" class="pill"></span></h3>
+          <div id="observeBody"></div>
+        </div>
+
+        <!-- Correlate & Attribute Card -->
+        <div class="card">
+          <h3><span>Correlate & Attribute</span><span id="attrStatusBadge" class="pill"></span></h3>
+          <div id="attributeBody"></div>
+          <div class="row" style="margin-top:12px;">
+            <button class="primary" onclick="confirmAttribution('confirm')">Confirm Attribution</button>
+            <button class="warn" onclick="confirmAttribution('decline')">Decline → Manual Review</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Agent & Guardrails Card -->
+        <div class="card">
+          <h3><span>Bounded Agent & Guardrails (R15–R16)</span></h3>
+          <div class="row" style="margin-top:0;">
+            <select id="adapterSelect">
+              <option value="rules">rules (deterministic)</option>
+              <option value="llm">llm (Ollama + circuit breaker)</option>
+              <option value="fault">fault (Scenario R llm-faults)</option>
+            </select>
+            <button class="primary" onclick="runAgent()">Run Bounded Agent</button>
+            <button onclick="loadTrajectory()">Replay Trajectory</button>
+          </div>
+          <div id="agentBody" style="margin-top:10px;"></div>
+          <pre id="trajectoryBody" class="hidden"></pre>
+        </div>
+
+        <!-- Remediation, Verification & Closure Card -->
+        <div class="card">
+          <h3><span>Remediation Saga, Verification & Closure</span></h3>
+          <div class="row" style="margin-top:0;">
+            <input id="planAction" value="open_revert_pr" placeholder="action" style="width:140px;" />
+            <input id="planTarget" value="DestinationRule/ledger-service" placeholder="target" style="flex:1;" />
+            <button onclick="createPlan()">Create Plan</button>
+            <button class="warn" onclick="editPlan()">Edit Plan</button>
+          </div>
+          <div class="row">
+            <select id="actorRole">
+              <option value="sre">role: sre</option>
+              <option value="incident_commander">role: incident_commander</option>
+              <option value="viewer">role: viewer (403 test)</option>
+            </select>
+            <button class="primary" onclick="submitApproval('approve')">Approve</button>
+            <button class="warn" onclick="submitApproval('reject')">Reject</button>
+            <button class="danger" onclick="submitApproval('escalate')">Escalate</button>
+          </div>
+          <div class="row">
+            <input id="idemKey" value="exec-001" placeholder="idempotency_key" style="width:130px;" />
+            <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;">
+              <input type="checkbox" id="dryRunChk" /> dry_run
+            </label>
+            <button class="primary" onclick="executeAction()">Execute Action</button>
+            <select id="sagaFailStep">
+              <option value="">Saga: normal</option>
+              <option value="gitops_sync">Fail at gitops_sync (compensate)</option>
+              <option value="ci_and_approval">Fail at ci_and_approval</option>
+            </select>
+            <button onclick="runSaga()">Run Saga</button>
+          </div>
+          <div class="row">
+            <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="causeRemovedChk" checked /> cause_removed</label>
+            <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="symptomResolvedChk" checked /> symptom_resolved</label>
+            <button onclick="recordVerification()">Verify</button>
+            <button class="primary" onclick="closeIncident()">Close Incident</button>
+          </div>
+          <div id="planStatusBody" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3><span>Audit & Decision History</span></h3>
+        <div id="historyBody"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+  let catalog = { part1: [], part2: [], variants: [] };
+  let currentId = null;
+  let killSwitchOn = false;
+
+  function showToast(msg, isErr = false) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.className = "toast show " + (isErr ? "err" : "ok");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.className = "toast"; }, 4500);
+  }
+
+  async function api(url, opts = {}) {
+    const res = await fetch(url, {
+      headers: { "Content-Type": "application/json" },
+      ...opts,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const errCode = data.error || res.status;
+      const errMsg = data.message || res.statusText;
+      const detail = data.detail ? ` — ${data.detail}` : "";
+      showToast(`[${res.status} ${errCode}] ${errMsg}${detail}`, true);
+      throw new Error(errMsg);
+    }
+    return data;
+  }
+
+  async function refreshStatus() {
+    try {
+      const h = await api("/health");
+      const r = await api("/ready");
+      const hb = document.getElementById("healthBadge");
+      hb.textContent = `${h.instance} · ${r.status}`;
+      hb.className = "pill " + (r.status === "ready" ? "ok" : "danger");
+
+      const dm = await api("/health/deadman");
+      const db = document.getElementById("deadmanBadge");
+      db.textContent = dm.alive ? "Dead-Man: ALIVE" : "Dead-Man: STALE";
+      db.className = "pill " + (dm.alive ? "ok" : "danger");
+      const deg = document.getElementById("degradedBadge");
+      if (dm.degraded_mode) {
+        deg.classList.remove("hidden");
+        deg.textContent = "DEGRADED: " + Object.keys(dm.degraded_components).join(", ");
+      } else {
+        deg.classList.add("hidden");
+      }
+    } catch (_) {}
+  }
+
+  async function loadCatalog() {
+    catalog = await api("/scenarios/catalog");
+    populateScenarios();
+  }
+
+  function populateScenarios() {
+    const track = document.getElementById("trackSelect").value;
+    const sel = document.getElementById("scenarioSelect");
+    const items = catalog[track] || [];
+    sel.innerHTML = items.map(x => `<option value="${x}">${x}</option>`).join("");
+    document.getElementById("correctedWrap").style.display = track === "part1" ? "flex" : "none";
+  }
+
+  async function ingestSelected() {
+    const track = document.getElementById("trackSelect").value;
+    const val = document.getElementById("scenarioSelect").value;
+    let url = "";
+    if (track === "part1") {
+      const corr = document.getElementById("correctedChk").checked;
+      url = `/scenarios/${val}/ingest?corrected=${corr}`;
+    } else {
+      url = `/advanced/${val}/ingest`;
+    }
+    const inc = await api(url, { method: "POST" });
+    showToast(`Ingested ${val} -> ${inc.id}`);
+    await loadIncidents();
+    await selectIncident(inc.id);
+  }
+
+  async function loadIncidents() {
+    const sev = document.getElementById("sevFilter").value;
+    const q = sev ? `?severity=${encodeURIComponent(sev)}` : "";
+    const data = await api(`/incidents${q}`);
+    const list = document.getElementById("incidentList");
+    if (!data.incidents.length) {
+      list.innerHTML = `<div style="color:var(--muted);font-size:12px;">No incidents yet. Ingest a scenario above.</div>`;
+      return;
+    }
+    list.innerHTML = data.incidents.map(inc => `
+      <div class="incident-item ${inc.id === currentId ? "active" : ""}" onclick="selectIncident('${inc.id}')">
+        <div class="top">
+          <span>${inc.id}</span>
+          <span class="pill ${inc.severity === "SEV-1" ? "danger" : inc.severity === "SEV-2" ? "warn" : "info"}">${inc.severity}</span>
+        </div>
+        <div class="sub">
+          <span>${inc.service} · Scenario ${inc.scenario}</span>
+          <span>${inc.status}</span>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  async function selectIncident(id) {
+    currentId = id;
+    const inc = await api(`/incidents/${id}`);
+    document.getElementById("emptyState").classList.add("hidden");
+    document.getElementById("workspace").classList.remove("hidden");
+
+    document.getElementById("incIdTitle").textContent = inc.id;
+    const sevEl = document.getElementById("incSev");
+    sevEl.textContent = inc.severity;
+    sevEl.className = "pill " + (inc.severity === "SEV-1" ? "danger" : inc.severity === "SEV-2" ? "warn" : "info");
+    document.getElementById("incStatus").textContent = inc.status;
+    document.getElementById("incService").textContent = inc.service;
+
+    renderObserve(inc.observe_result || {}, inc.objective);
+    renderAttribute(inc.attribution_result || {});
+    renderPlan(inc.plan, inc.verification);
+    renderHistory(inc.history || []);
+    loadIncidents();
+  }
+
+  function renderObserve(obs, obj) {
+    document.getElementById("obsObjBadge").textContent = `Objective ${(obj * 100).toFixed(2)}%`;
+    const el = document.getElementById("observeBody");
+    if (obs.user_visible_error_rate !== undefined) {
+      el.innerHTML = `
+        <div class="kpi-row">
+          <div class="kpi"><div class="label">Raw Errors</div><div class="val">${obs.raw_errors} / ${obs.total_requests}</div></div>
+          <div class="kpi"><div class="label">User-Visible Err</div><div class="val">${(obs.user_visible_error_rate * 100).toFixed(2)}%</div></div>
+          <div class="kpi"><div class="label">Burn Rate</div><div class="val">${obs.burn_rate}x</div></div>
+          <div class="kpi"><div class="label">Retry Amp</div><div class="val">${obs.amplification_factor}x</div></div>
+        </div>
+        <table>
+          <thead><tr><th>Exclusion Rule</th><th>Removed</th><th>Indicator Without Rule</th></tr></thead>
+          <tbody>
+            ${(obs.exclusions || []).map(e => `<tr><td><code>${e.rule_id}</code></td><td>${e.excluded_count}</td><td>${(e.indicator_without_rule * 100).toFixed(3)}%</td></tr>`).join("")}
+          </tbody>
+        </table>
+      `;
+    } else {
+      const lat = obs.latency_sli || {};
+      el.innerHTML = `
+        <div class="kpi-row">
+          <div class="kpi"><div class="label">72h Points</div><div class="val">${obs.points || 0}</div></div>
+          <div class="kpi"><div class="label">Resets</div><div class="val">${obs.counter_resets_detected || 0}</div></div>
+          <div class="kpi"><div class="label">No-Data Alert</div><div class="val">${obs.no_data_alert ? "FIRING" : "OK"}</div></div>
+          <div class="kpi"><div class="label">p99 (15m)</div><div class="val">${lat.p99_15m_ms ?? "-"} ms</div></div>
+        </div>
+        <div class="badge-list">
+          ${(obs.failing_merchants || []).map(m => `<span class="pill danger">Merchant ${m.merchant}: ${(m.error_rate_2h * 100).toFixed(0)}% err</span>`).join("")}
+          ${(obs.low_traffic_guarded_routes || []).map(r => `<span class="pill warn">Guarded ${r.route} (${r.errors_1h}/${r.total_1h})</span>`).join("")}
+        </div>
+      `;
+    }
+  }
+
+  function renderAttribute(attr) {
+    document.getElementById("attrStatusBadge").textContent = attr.status || "unknown";
+    const el = document.getElementById("attributeBody");
+    const prim = attr.primary_cause || {};
+    const holds = attr.safety_holds || [];
+    const corr = attr.correlation || {};
+    const evIds = prim.evidence_ids || [];
+    el.innerHTML = `
+      <p style="margin:0 0 8px 0;"><strong>Summary:</strong> ${attr.summary || "No attribution summary."}</p>
+      ${prim.object_ref || prim.path || prim.object ? `<p style="margin:0 0 6px 0;"><strong>Target:</strong> <code>${prim.object_ref || prim.path || prim.object}</code> ${prim.field ? `· <code>${prim.field}</code>` : ""}</p>` : ""}
+      ${evIds.length ? `<div class="badge-list">${evIds.map(id => `<span class="pill info">${id}</span>`).join("")}</div>` : ""}
+      ${holds.length ? `<div class="badge-list">${holds.map(h => `<span class="pill warn">HOLD: ${h}</span>`).join("")}</div>` : ""}
+      ${corr.query_links ? `<pre>PromQL: ${corr.query_links.promql}\nLogQL:  ${corr.query_links.logql}\nTraceQL: ${corr.query_links.traceql}</pre>` : ""}
+      ${(corr.gaps || []).length ? `<div class="badge-list">${corr.gaps.map(g => `<span class="pill danger">${g}</span>`).join("")}</div>` : ""}
+    `;
+  }
+
+  function renderPlan(plan, ver) {
+    const el = document.getElementById("planStatusBody");
+    el.innerHTML = `
+      ${plan ? `<pre>Plan: ${JSON.stringify(plan, null, 2)}</pre>` : `<div style="color:var(--muted);font-size:12px;">No plan created yet.</div>`}
+      ${ver ? `<pre>Verification: ${JSON.stringify(ver, null, 2)}</pre>` : ""}
+    `;
+  }
+
+  function renderHistory(events) {
+    const el = document.getElementById("historyBody");
+    if (!events.length) {
+      el.innerHTML = `<div style="color:var(--muted);">No events recorded.</div>`;
+      return;
+    }
+    el.innerHTML = `
+      <table>
+        <thead><tr><th>#</th><th>Event</th><th>Actor</th><th>Time</th><th>Payload</th></tr></thead>
+        <tbody>
+          ${events.map(e => `<tr><td>${e.id}</td><td><code>${e.event_type}</code></td><td>${e.actor}</td><td>${e.created_at}</td><td><code>${JSON.stringify(e.payload).slice(0, 120)}</code></td></tr>`).join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  async function recomputeObjective(obj) {
+    if (!currentId) return;
+    await api(`/incidents/${currentId}/recompute?objective=${obj}`, { method: "POST" });
+    showToast(`Recomputed ${currentId} at objective ${obj}`);
+    await selectIncident(currentId);
+  }
+
+  async function confirmAttribution(decision) {
+    if (!currentId) return;
+    await api(`/incidents/${currentId}/attribution`, {
+      method: "POST",
+      body: JSON.stringify({ decision, actor: "operator-ui", rationale: `Operator ${decision}ed attribution` }),
+    });
+    showToast(`Attribution ${decision}ed`);
+    await selectIncident(currentId);
+  }
+
+  async function runAgent() {
+    if (!currentId) return;
+    const adapter = document.getElementById("adapterSelect").value;
+    const res = await api(`/incidents/${currentId}/agent/run?adapter=${adapter}`, { method: "POST" });
+    const el = document.getElementById("agentBody");
+    el.innerHTML = `
+      <div><strong>Status:</strong> <code>${res.status}</code> ${res.degraded_reason ? `<span class="pill warn">${res.degraded_reason}</span>` : ""}</div>
+      ${(res.prompt_injections || []).length ? `<div class="badge-list">${res.prompt_injections.map(p => `<span class="pill danger">Injection Flagged (${p.source}): ${p.matched}</span>`).join("")}</div>` : ""}
+      ${(res.guardrail_rejections || []).length ? `<div class="badge-list">${res.guardrail_rejections.map(r => `<span class="pill danger">${r.fault_id} [${r.layer}]: ${r.reason}</span>`).join("")}</div>` : ""}
+      ${res.proposed_plan ? `<pre>${JSON.stringify(res.proposed_plan, null, 2)}</pre>` : ""}
+    `;
+    await refreshStatus();
+    await selectIncident(currentId);
+  }
+
+  async function loadTrajectory() {
+    if (!currentId) return;
+    const data = await api(`/incidents/${currentId}/trajectory`);
+    const el = document.getElementById("trajectoryBody");
+    el.classList.remove("hidden");
+    el.textContent = JSON.stringify(data.runs, null, 2);
+  }
+
+  async function createPlan() {
+    if (!currentId) return;
+    await api(`/incidents/${currentId}/plans`, {
+      method: "POST",
+      body: JSON.stringify({
+        ladder_level: "roll_back",
+        action: document.getElementById("planAction").value,
+        target: document.getElementById("planTarget").value,
+        actor: "operator-ui",
+      }),
+    });
+    showToast("Plan created");
+    await selectIncident(currentId);
+  }
+
+  async function editPlan() {
+    if (!currentId) return;
+    await api(`/incidents/${currentId}/plans`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        action: document.getElementById("planAction").value,
+        target: document.getElementById("planTarget").value,
+        actor: "operator-ui",
+        rationale: "Edited in Operator UI",
+      }),
+    });
+    showToast("Plan edited & recorded as correction");
+    await selectIncident(currentId);
+  }
+
+  async function submitApproval(decision) {
+    if (!currentId) return;
+    const role = document.getElementById("actorRole").value;
+    await api(`/incidents/${currentId}/approvals`, {
+      method: "POST",
+      body: JSON.stringify({ decision, actor: "operator-ui", role, rationale: `UI ${decision}` }),
+    });
+    showToast(`Approval ${decision}`);
+    await selectIncident(currentId);
+  }
+
+  async function executeAction() {
+    if (!currentId) return;
+    const role = document.getElementById("actorRole").value;
+    const key = document.getElementById("idemKey").value;
+    const dryRun = document.getElementById("dryRunChk").checked;
+    const res = await api(`/incidents/${currentId}/actions`, {
+      method: "POST",
+      body: JSON.stringify({ idempotency_key: key, actor: "operator-ui", role, dry_run: dryRun }),
+    });
+    showToast(res.replayed ? `Replayed idempotent action (${key})` : `Action executed (${res.action})`);
+    await selectIncident(currentId);
+  }
+
+  async function runSaga() {
+    if (!currentId) return;
+    const key = document.getElementById("idemKey").value;
+    const fail = document.getElementById("sagaFailStep").value;
+    const q = fail ? `&inject_failure_at_step=${fail}` : "";
+    const res = await api(`/incidents/${currentId}/remediate/saga?idempotency_key=${encodeURIComponent(key)}&approved=true${q}`, { method: "POST" });
+    showToast(`Saga status: ${res.status}`);
+    await refreshStatus();
+    await selectIncident(currentId);
+  }
+
+  async function recordVerification() {
+    if (!currentId) return;
+    await api(`/incidents/${currentId}/verification`, {
+      method: "POST",
+      body: JSON.stringify({
+        cause_removed: document.getElementById("causeRemovedChk").checked,
+        symptom_resolved: document.getElementById("symptomResolvedChk").checked,
+        actor: "operator-ui",
+        notes: "Verified via Operator UI",
+      }),
+    });
+    showToast("Verification recorded");
+    await selectIncident(currentId);
+  }
+
+  async function closeIncident() {
+    if (!currentId) return;
+    await api(`/incidents/${currentId}/closure`, {
+      method: "POST",
+      body: JSON.stringify({ actor: "operator-ui", summary: "Closed via Operator UI" }),
+    });
+    showToast("Incident closed");
+    await selectIncident(currentId);
+  }
+
+  async function toggleKillSwitch() {
+    killSwitchOn = !killSwitchOn;
+    await api(`/agent/kill-switch?enabled=${killSwitchOn}&actor=operator-ui`, { method: "POST" });
+    const btn = document.getElementById("killBtn");
+    btn.textContent = `Kill Switch: ${killSwitchOn ? "ON (L0)" : "OFF"}`;
+    showToast(`Kill Switch ${killSwitchOn ? "ACTIVATED (L0)" : "OFF"}`, killSwitchOn);
+  }
+
+  async function updateAutonomy() {
+    const level = document.getElementById("autonomyLevel").value;
+    const action = document.getElementById("autonomyAction").value;
+    const q = action ? `&action=${encodeURIComponent(action)}` : "";
+    await api(`/agent/autonomy?level=${level}${q}&actor=operator-ui`, { method: "POST" });
+    showToast(`Autonomy set to ${level}${action ? " for " + action : ""}`);
+  }
+
+  async function toggleSelfTelemetry() {
+    const p = document.getElementById("selfTelemetryPanel");
+    if (p.classList.contains("hidden")) {
+      const data = await api("/telemetry/self");
+      document.getElementById("selfTelemetryBody").textContent = JSON.stringify(data, null, 2);
+      p.classList.remove("hidden");
+    } else {
+      p.classList.add("hidden");
+    }
+  }
+
+  (async function init() {
+    await Promise.all([refreshStatus(), loadCatalog(), loadIncidents()]);
+    setInterval(refreshStatus, 10000);
+  })();
+</script>
+</body>
+</html>
