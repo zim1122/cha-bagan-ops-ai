@@ -99,3 +99,4 @@ def test_required_documentation_exists() -> None:
     assert Path("docs/ARCHITECTURE.md").exists()
     adrs = sorted(Path("docs/adr").glob("*.md"))
     assert len(adrs) == 5
+

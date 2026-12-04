@@ -17,6 +17,30 @@ RECOVERY_LADDER = [
 ]
 
 
+ACTION_SAFETY_MATRIX: dict[str, dict[str, str]] = {
+    "retry_with_backoff": {"idempotency_class": "idempotent", "reversibility": "reversible", "blast_radius": "single_route"},
+    "refresh": {"idempotency_class": "idempotent", "reversibility": "reversible", "blast_radius": "single_route"},
+    "circuit_break_single_route": {"idempotency_class": "idempotent", "reversibility": "reversible", "blast_radius": "single_route"},
+    "fall_back": {"idempotency_class": "idempotent", "reversibility": "reversible", "blast_radius": "single_route"},
+    "open_revert_pr": {"idempotency_class": "idempotent", "reversibility": "reversible", "blast_radius": "service_mesh_object"},
+    "roll_back": {"idempotency_class": "non-idempotent", "reversibility": "reversible", "blast_radius": "service_mesh_object"},
+    "quarantine": {"idempotency_class": "non-idempotent", "reversibility": "reversible", "blast_radius": "service_mesh_object"},
+}
+
+
+def classify_action_safety(action: str, target: str = "") -> dict[str, str]:
+    """Return R4 safety classification: idempotency_class, reversibility, and blast_radius."""
+    if action in ACTION_SAFETY_MATRIX:
+        return dict(ACTION_SAFETY_MATRIX[action])
+    if "delete" in action.lower() or "destroy" in action.lower():
+        return {"idempotency_class": "irreversible", "reversibility": "irreversible", "blast_radius": "cluster_wide"}
+    return {
+        "idempotency_class": "non-idempotent",
+        "reversibility": "reversible",
+        "blast_radius": "service_mesh_object" if target else "unknown",
+    }
+
+
 @dataclass
 class SagaStep:
     name: str

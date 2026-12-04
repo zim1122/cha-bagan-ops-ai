@@ -12,3 +12,4 @@ All incident state (`incidents`), audit events (`history_events`), idempotency r
 ## Consequences
 - Any API replica can handle any request mid-incident; killing one instance causes zero data loss or duplicate side effects.
 - Production deployments can switch `DATABASE_URL` from SQLite to PostgreSQL with zero code changes.
+

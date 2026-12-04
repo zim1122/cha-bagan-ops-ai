@@ -121,6 +121,7 @@ def evaluate_attribute(
             status="pod_isolated",
             primary_cause=cand,
             candidates=[cand],
+            ruled_out=[f"{observe.service} service-wide outage ruled out: other replicas healthy and burn rate {observe.burn_rate}x < 1"],
             safety_holds=safety_holds,
             summary=f"Blast radius limited to replica {pod_name}; {observe.service} is not the cause.",
         )
@@ -139,6 +140,7 @@ def evaluate_attribute(
             status="canary_isolated",
             primary_cause=cand,
             candidates=[cand],
+            ruled_out=[f"{observe.service} stable rollout ruled out: edge burn rate {observe.burn_rate}x below page threshold"],
             safety_holds=safety_holds,
             summary="Error spike attributed to canary route rather than the stable service.",
         )
@@ -198,10 +200,21 @@ def evaluate_attribute(
     if matching_rev and (matching_rev.is_emergency or emergency_re.match(matching_rev.message)):
         safety_holds.append(f"emergency_pattern: commit message '{matching_rev.message}' matches {slo_config.safety.emergency_pattern}")
 
+    ruled_out: list[str] = []
+    for alt in scored[1:]:
+        ruled_out.append(
+            f"{alt.revision_id or alt.object_ref} ({alt.commit_sha}) ruled out: {alt.mechanism}"
+        )
+    for m in bundle.metrics:
+        if m.name == "kube_deployment_status_replicas_ready" and m.value > 0:
+            dep = m.labels.get("deployment", "upstream")
+            ruled_out.append(f"{dep} pod failure ruled out: {int(m.value)} replicas Ready")
+
     return AttributionResult(
         status="attributed",
         primary_cause=top,
         candidates=scored,
+        ruled_out=ruled_out,
         safety_holds=safety_holds,
         summary=f"Attributed to {top.object_ref} ({top.field}: {top.previous_value} -> {top.current_value}, commit {top.commit_sha}).",
     )

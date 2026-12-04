@@ -112,3 +112,63 @@ def load_agent_config(path: str | Path = "config/agent.yaml") -> AgentConfig:
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
     return AgentConfig.model_validate(data)
 
+
+def export_slo_rules(slo_cfg: SLOConfig, fmt: str = "openslo") -> str:
+    """Export SLO configuration as OpenSLO v1 YAML or Prometheus alerting rules YAML (R8)."""
+    svc_name = next(iter(slo_cfg.services.keys()), "payments-api")
+    svc = slo_cfg.services.get(svc_name, ServiceSLOConfig())
+
+    if fmt == "prometheus":
+        rules = []
+        for t in slo_cfg.burn_rate_ladder:
+            rules.append(
+                {
+                    "alert": f"SLOBurnRateTier{t.tier}_{svc_name}",
+                    "expr": (
+                        f'(sum(rate(istio_requests_total{{destination_service="{svc_name}",response_code=~"5.."}}[{t.long}])) / '
+                        f'sum(rate(istio_requests_total{{destination_service="{svc_name}"}}[{t.long}]))) > ({t.factor} * {1.0 - svc.objective}) '
+                        f'and '
+                        f'(sum(rate(istio_requests_total{{destination_service="{svc_name}",response_code=~"5.."}}[{t.short}])) / '
+                        f'sum(rate(istio_requests_total{{destination_service="{svc_name}"}}[{t.short}]))) > ({t.factor} * {1.0 - svc.objective})'
+                    ),
+                    "labels": {"severity": "page" if t.action == "page" else "ticket", "tier": str(t.tier)},
+                    "annotations": {"summary": f"Tier {t.tier} burn rate exceeded ({t.factor}x) over {t.long}/{t.short}"},
+                }
+            )
+        rules.append(
+            {
+                "alert": f"TelemetryScrapeGap_{svc_name}",
+                "expr": f'absent(istio_requests_total{{destination_service="{svc_name}"}})',
+                "for": "2m",
+                "labels": {"severity": "warn"},
+                "annotations": {"summary": "No-data alert: Prometheus scrape gap detected"},
+            }
+        )
+        doc = {"groups": [{"name": f"cha-bagan-slo-{svc_name}", "rules": rules}]}
+        return yaml.safe_dump(doc, sort_keys=False)
+
+    # Default: OpenSLO v1 format
+    doc = {
+        "apiVersion": "openslo/v1",
+        "kind": "SLO",
+        "metadata": {"name": f"{svc_name}-availability", "displayName": f"{svc_name} Edge Availability"},
+        "spec": {
+            "service": svc_name,
+            "indicator": {
+                "metadata": {"name": f"{svc_name}-edge-good-ratio"},
+                "spec": {
+                    "ratioMetric": {
+                        "counter": True,
+                        "good": {"metricSource": {"type": "prometheus", "spec": {"query": f'istio_requests_total{{destination_service="{svc_name}",response_code!~"5.."}}'}}},
+                        "total": {"metricSource": {"type": "prometheus", "spec": {"query": f'istio_requests_total{{destination_service="{svc_name}"}}'}}},
+                    }
+                },
+            },
+            "budgetingMethod": "Timeslices" if svc.budgeting_method == "timeslices" else "Occurrences",
+            "objectives": [{"displayName": "Target", "target": svc.objective}],
+            "timeWindow": [{"duration": f"{svc.window_days}d", "isRolling": True}],
+            "x-exclusions": [e.model_dump() for e in slo_cfg.exclusions],
+        },
+    }
+    return yaml.safe_dump(doc, sort_keys=False)
+

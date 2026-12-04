@@ -113,3 +113,4 @@ python tests/check_cases.py
 
 - **Fixtures & Challenge Material:** Scenarios, fixtures, stack configs, and acceptance definitions originate from the AI Builders Hackathon 2026 Grand Finale problem statement (`CHA-BAGAN OPS AI`).
 - **Known Limitations:** GitOps PR creation and mesh mutation steps are simulated in-platform via the Saga state machine and Transactional Outbox rather than mutating a live Kubernetes/Argo CD cluster, and Prometheus/Loki/Tempo live HTTP queries fall back to labelled degraded mode when the Docker stack is not running.
+

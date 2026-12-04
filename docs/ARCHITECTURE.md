@@ -51,3 +51,4 @@ The domain core (`app/domain/`) owns all business logic and port protocols (`app
 | **Event Sourcing / Audit** | `HistoryEventRow` + `AGENT_TRAJECTORY` | Full decision history and step-by-step trajectory replay |
 | **Anti-Corruption Layer** | `normalize_span_attributes`, `validate_model_output` | Normalizes OTLP semconv and validates raw LLM JSON at boundaries |
 | **Circuit Breaker** | `app/domain/agent.py`, `app/adapters/telemetry_clients.py` | Falls back to `rules` / labelled `degraded` mode on adapter outage |
+

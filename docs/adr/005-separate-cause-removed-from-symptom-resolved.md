@@ -11,3 +11,4 @@ In Scenario M, reverting the bad configuration removes the root cause, but clien
 
 ## Consequences
 - Prevents premature closure during active outages and prevents infinite remediation revert loops under metastable retry storms.
+

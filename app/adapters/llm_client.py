@@ -18,3 +18,4 @@ def call_ollama(prompt: str, agent_config: AgentConfig) -> str:
         )
         r.raise_for_status()
         return r.json().get("response", "{}")
+

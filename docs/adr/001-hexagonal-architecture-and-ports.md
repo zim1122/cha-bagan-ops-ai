@@ -12,3 +12,4 @@ We isolate pure incident-command logic inside `app/domain/` and define outbound 
 ## Consequences
 - Every domain engine (`observe`, `observe_advanced`, `correlate`, `attribute`, `attribute_advanced`, `guardrails`, `safety_chain`, `agent`, `remediate`, `verify`) is testable in milliseconds without HTTP servers or external dependencies.
 - Enforced automatically via AST inspection in `tests/test_phase6_ui_and_architecture.py` (`app/domain/` cannot import `app.adapters`, `fastapi`, `sqlalchemy`, or `httpx`).
+

@@ -17,3 +17,4 @@ All five guardrail layers are implemented and enforced deterministically in Pyth
 ## Consequences
 - Prompt injections and faulty LLM outputs cannot cause unauthorized actions, fabricated evidence, or runaway loops.
 - `kill_switch` drops all incidents immediately to `L0` (observe only) in code.
+

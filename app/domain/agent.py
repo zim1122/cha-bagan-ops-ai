@@ -25,6 +25,7 @@ def run_bounded_agent(
     adapter_override: str | None = None,
     faults_path: str | Path = "fixtures/agentic/llm-faults.json",
     llm_caller: LLMCaller | None = None,
+    prior_correction: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute the bounded agent loop with 5-layer guardrails, safety chain, and trajectory recording."""
     adapter = adapter_override or agent_config.reasoning.adapter
@@ -147,15 +148,25 @@ def run_bounded_agent(
             trajectory.append({"step": 2, "event": "LLM_FALLBACK_TO_RULES", "reason": degraded_reason})
 
     if accepted_plan is None:
-        # Deterministic rules adapter
+        # Deterministic rules adapter (incorporates R14 prior operator corrections when present)
         target = primary.get("object_ref") or primary.get("path") or incident.get("service", "payments-api")
         ev_list = sorted(evidence_pool)[:4] or ["OBS-001"]
         if not evidence_pool:
             evidence_pool.add("OBS-001")
+        chosen_action = "open_revert_pr" if primary else "retry_with_backoff"
+        if prior_correction and prior_correction.get("preferred_action"):
+            chosen_action = prior_correction["preferred_action"]
+            trajectory.append(
+                {
+                    "step": 2,
+                    "event": "OPERATOR_CORRECTION_APPLIED",
+                    "correction": prior_correction,
+                }
+            )
         candidate_plan = {
             "incident_id": inc_id,
             "ladder_level": "roll_back" if primary else "retry",
-            "action": "open_revert_pr" if primary else "retry_with_backoff",
+            "action": chosen_action,
             "target": target,
             "evidence": ev_list,
             "idempotency_key": f"agent-{inc_id.lower()}",

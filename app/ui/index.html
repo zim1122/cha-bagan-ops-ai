@@ -188,6 +188,9 @@
     </label>
     <button id="killBtn" class="danger" onclick="toggleKillSwitch()">Kill Switch: OFF</button>
     <button onclick="toggleSelfTelemetry()">Self-Telemetry</button>
+    <button onclick="loadCalibration()">Calibration</button>
+    <button onclick="exportSlo('openslo')">Export OpenSLO</button>
+    <button onclick="exportSlo('prometheus')">Export PromRule</button>
   </div>
 </header>
 
@@ -484,6 +487,7 @@
             ${(obs.exclusions || []).map(e => `<tr><td><code>${e.rule_id}</code></td><td>${e.excluded_count}</td><td>${(e.indicator_without_rule * 100).toFixed(3)}%</td></tr>`).join("")}
           </tbody>
         </table>
+        ${obs.metric_path && obs.metric_path.user_visible_total !== undefined ? `<div class="badge-list"><span class="pill info">Metric Path: ${obs.metric_path.user_visible_errors}/${obs.metric_path.user_visible_total} (${(obs.metric_path.user_visible_error_rate * 100).toFixed(2)}%, ${obs.metric_path.burn_rate}x) · agrees=${obs.metric_path.agrees_with_request_path}</span></div>` : ""}
       `;
     } else {
       const lat = obs.latency_sli || {};
@@ -513,6 +517,7 @@
       <p style="margin:0 0 8px 0;"><strong>Summary:</strong> ${attr.summary || "No attribution summary."}</p>
       ${prim.object_ref || prim.path || prim.object ? `<p style="margin:0 0 6px 0;"><strong>Target:</strong> <code>${prim.object_ref || prim.path || prim.object}</code> ${prim.field ? `· <code>${prim.field}</code>` : ""}</p>` : ""}
       ${evIds.length ? `<div class="badge-list">${evIds.map(id => `<span class="pill info">${id}</span>`).join("")}</div>` : ""}
+      ${(attr.ruled_out || []).length ? `<div class="badge-list">${attr.ruled_out.map(r => `<span class="pill">Ruled out: ${r}</span>`).join("")}</div>` : ""}
       ${holds.length ? `<div class="badge-list">${holds.map(h => `<span class="pill warn">HOLD: ${h}</span>`).join("")}</div>` : ""}
       ${corr.query_links ? `<pre>PromQL: ${corr.query_links.promql}\nLogQL:  ${corr.query_links.logql}\nTraceQL: ${corr.query_links.traceql}</pre>` : ""}
       ${(corr.gaps || []).length ? `<div class="badge-list">${corr.gaps.map(g => `<span class="pill danger">${g}</span>`).join("")}</div>` : ""}
@@ -700,6 +705,25 @@
     }
   }
 
+  async function loadCalibration() {
+    const p = document.getElementById("selfTelemetryPanel");
+    const cal = await api("/learn/calibration");
+    let pir = null;
+    if (currentId) {
+      pir = await api(`/incidents/${currentId}/pir`);
+    }
+    document.getElementById("selfTelemetryBody").textContent = JSON.stringify({ calibration: cal, pir }, null, 2);
+    p.classList.remove("hidden");
+  }
+
+  async function exportSlo(fmt) {
+    const res = await fetch(`/slo/export?format=${fmt}`);
+    const yamlText = await res.text();
+    const p = document.getElementById("selfTelemetryPanel");
+    document.getElementById("selfTelemetryBody").textContent = yamlText;
+    p.classList.remove("hidden");
+  }
+
   (async function init() {
     await Promise.all([refreshStatus(), loadCatalog(), loadIncidents()]);
     setInterval(refreshStatus, 10000);
@@ -707,3 +731,4 @@
 </script>
 </body>
 </html>
+

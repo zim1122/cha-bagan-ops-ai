@@ -140,6 +140,7 @@ class ObserveResult(BaseModel):
     should_page: bool
     severity: Severity
     blast_radius: dict[str, Any] = Field(default_factory=dict)
+    metric_path: dict[str, Any] = Field(default_factory=dict)
 
 
 class AttributionCandidate(BaseModel):
@@ -160,6 +161,7 @@ class AttributionResult(BaseModel):
     status: str  # "attributed" | "unknown" | "canary_isolated" | "pod_isolated"
     primary_cause: AttributionCandidate | None = None
     candidates: list[AttributionCandidate] = Field(default_factory=list)
+    ruled_out: list[str] = Field(default_factory=list)
     safety_holds: list[str] = Field(default_factory=list)
     summary: str
 

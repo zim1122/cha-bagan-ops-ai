@@ -14,3 +14,4 @@ In a GitOps-managed mesh (Argo CD with `self_heal: true` or Flux Kustomization w
 ## Consequences
 - Eliminates controller-vs-agent flapping and protects emergency hotfixes during reverts.
 - Failed GitOps syncs leave no dangling PRs or partial state.
+

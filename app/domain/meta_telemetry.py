@@ -6,9 +6,38 @@ from datetime import datetime, timezone
 from typing import Any
 
 
+def _default_14b_alerts() -> dict[str, dict[str, Any]]:
+    return {
+        "burn_threshold_crossed": {
+            "state": "cleared",
+            "condition": "burn_rate >= tier_threshold",
+            "window": "1h/5m",
+            "recovery_condition": "burn_rate < tier_threshold",
+            "detail": "",
+            "transitions": [],
+        },
+        "worker_stalled_or_queue_aged": {
+            "state": "cleared",
+            "condition": "queue_age_seconds > 60",
+            "window": "5m",
+            "recovery_condition": "queue_age_seconds <= 60",
+            "detail": "",
+            "transitions": [],
+        },
+        "self_heal_reverted_action": {
+            "state": "cleared",
+            "condition": "self_heal_conflict == true",
+            "window": "5m",
+            "recovery_condition": "gitops_pr_synced",
+            "detail": "",
+            "transitions": [],
+        },
+    }
+
+
 @dataclass
 class SelfTelemetryRegistry:
-    """Tracks the platform's own stage latencies, tool calls, LLM calls, and dependency health."""
+    """Tracks the platform's own stage latencies, tool calls, LLM calls, 14B alerts, and dependency health."""
 
     spans: list[dict[str, Any]] = field(default_factory=list)
     stage_counts: dict[str, int] = field(default_factory=dict)
@@ -16,6 +45,26 @@ class SelfTelemetryRegistry:
     llm_failures: int = 0
     last_heartbeat: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     degraded_components: dict[str, str] = field(default_factory=dict)
+    alerts: dict[str, dict[str, Any]] = field(default_factory=_default_14b_alerts)
+
+    def set_alert(self, name: str, firing: bool, detail: str = "") -> dict[str, Any]:
+        alert = self.alerts.setdefault(
+            name,
+            {"state": "cleared", "condition": "custom", "window": "5m", "recovery_condition": "cleared", "detail": "", "transitions": []},
+        )
+        new_state = "firing" if firing else "cleared"
+        if alert["state"] != new_state:
+            alert["transitions"].append(
+                {
+                    "from": alert["state"],
+                    "to": new_state,
+                    "detail": detail,
+                    "at": datetime.now(timezone.utc).isoformat(),
+                }
+            )
+        alert["state"] = new_state
+        alert["detail"] = detail
+        return alert
 
     def record_span(self, stage: str, incident_id: str, status: str = "OK", detail: str = "") -> None:
         self.stage_counts[stage] = self.stage_counts.get(stage, 0) + 1
@@ -53,6 +102,7 @@ class SelfTelemetryRegistry:
             "llm_calls": self.llm_calls,
             "llm_failures": self.llm_failures,
             "recent_spans": self.spans[-20:],
+            "alerts": self.alerts,
             "deadman": self.deadman_status(),
         }
 

@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 
 from app.adapters.advanced_loader import load_advanced_scenario
 from app.adapters.db.repository import SQLAlchemyIncidentRepository, create_session_factory
@@ -27,14 +27,15 @@ from app.api.schemas import (
 from app.domain.agent import run_bounded_agent
 from app.domain.attribute import evaluate_attribute
 from app.domain.attribute_advanced import evaluate_advanced_attribute
-from app.domain.config import load_agent_config, load_slo_config
+from app.domain.config import export_slo_rules, load_agent_config, load_slo_config
 from app.domain.correlate import correlate_signals
+from app.domain.learn import compute_calibration, find_applicable_correction, generate_pir
 from app.domain.lifecycle import InvalidTransitionError, validate_transition
 from app.domain.meta_telemetry import SelfTelemetryRegistry
 from app.domain.models import IncidentStatus, ScenarioBundle, Severity
 from app.domain.observe import evaluate_observe
 from app.domain.observe_advanced import evaluate_advanced_observe
-from app.domain.remediate import analyze_gitops_hazards, run_remediation_saga
+from app.domain.remediate import analyze_gitops_hazards, classify_action_safety, run_remediation_saga
 from app.domain.verify import evaluate_verification
 
 
@@ -155,6 +156,11 @@ def create_app(
             }
         )
         self_telemetry.record_span("ingest_part1", inc_id, status=status.value)
+        self_telemetry.set_alert(
+            "burn_threshold_crossed",
+            firing=obs.should_page,
+            detail=f"{inc_id} burn_rate={obs.burn_rate}x",
+        )
         repo.append_history(
             inc_id,
             "INGESTED_AND_OBSERVED",
@@ -217,6 +223,11 @@ def create_app(
             },
         )
         self_telemetry.record_span("ingest_advanced", inc_id, status=status.value)
+        self_telemetry.set_alert(
+            "burn_threshold_crossed",
+            firing=bool(obs_adv.get("availability_sli_firing") or obs_adv.get("latency_sli", {}).get("firing")),
+            detail=f"{inc_id} avail={obs_adv.get('availability_sli_firing')} lat={obs_adv.get('latency_sli', {}).get('firing')}",
+        )
         repo.append_history(
             inc_id,
             "ADVANCED_INGESTED",
@@ -243,6 +254,11 @@ def create_app(
             for svc in data["services"].values():
                 svc["objective"] = objective
         return data
+
+    @app.get("/slo/export", response_class=PlainTextResponse)
+    def export_slo(format: str = Query(default="openslo", pattern="^(openslo|prometheus)$")) -> PlainTextResponse:
+        slo_cfg = load_slo_config(slo_path)
+        return PlainTextResponse(export_slo_rules(slo_cfg, fmt=format), media_type="text/yaml")
 
     @app.get("/observations")
     def get_observations(scenario: str | None = Query(default=None)) -> dict[str, Any]:
@@ -353,6 +369,7 @@ def create_app(
         requires_approval = autonomy in ("L0", "L1", "L2") or bool(safety_holds)
         next_status = IncidentStatus.AWAITING_APPROVAL if requires_approval else IncidentStatus.PLANNING
 
+        safety_class = classify_action_safety(body.action, body.target)
         plan = {
             "ladder_level": body.ladder_level,
             "action": body.action,
@@ -362,6 +379,7 @@ def create_app(
             "requires_approval": requires_approval,
             "approved": False,
             "safety_holds": safety_holds,
+            **safety_class,
         }
         updated = repo.upsert_incident(
             {"id": incident_id, "scenario": inc["scenario"], "service": inc["service"], "status": next_status.value, "severity": inc["severity"], "plan": plan}
@@ -495,6 +513,36 @@ def create_app(
         )
         repo.append_history(incident_id, "APPROVAL_RECORDED", body.actor, body.model_dump())
         return updated
+
+    @app.post("/incidents/{incident_id}/approvals/check-timeout")
+    def check_approval_timeout(
+        incident_id: str,
+        elapsed_minutes: float = Query(..., ge=0.0),
+    ) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+        if inc["status"] != IncidentStatus.AWAITING_APPROVAL.value:
+            return {"incident_id": incident_id, "escalated": False, "status": inc["status"]}
+        timeout_mins = runtime_agent_cfg.approvals.timeout_minutes
+        if elapsed_minutes >= timeout_mins:
+            updated = repo.upsert_incident(
+                {
+                    "id": incident_id,
+                    "scenario": inc["scenario"],
+                    "service": inc["service"],
+                    "status": IncidentStatus.ESCALATED.value,
+                    "severity": inc["severity"],
+                }
+            )
+            repo.append_history(
+                incident_id,
+                "APPROVAL_TIMEOUT_ESCALATED",
+                "system",
+                {"elapsed_minutes": elapsed_minutes, "timeout_minutes": timeout_mins, "on_timeout": runtime_agent_cfg.approvals.on_timeout},
+            )
+            return {"incident_id": incident_id, "escalated": True, "status": updated["status"]}
+        return {"incident_id": incident_id, "escalated": False, "status": inc["status"]}
 
     @app.post("/incidents/{incident_id}/actions")
     def execute_action(incident_id: str, body: ActionExecuteRequest) -> JSONResponse:
@@ -655,6 +703,11 @@ def create_app(
                     if rv.get("id"):
                         valid_ids.add(rv["id"])
 
+        attr_res = inc.get("attribution_result") or {}
+        prim_res = attr_res.get("primary_cause") or {}
+        target_ref = prim_res.get("object_ref") or prim_res.get("path") or inc.get("service", "")
+        prior_correction = find_applicable_correction(target_ref, repo.list_all_corrections())
+
         result = run_bounded_agent(
             inc,
             runtime_agent_cfg,
@@ -662,6 +715,7 @@ def create_app(
             valid_evidence_ids=valid_ids,
             adapter_override=adapter,
             llm_caller=call_ollama,
+            prior_correction=prior_correction,
         )
         self_telemetry.record_span("agent_run", incident_id, status=result["status"])
         if result["adapter"] == "llm":
@@ -717,12 +771,40 @@ def create_app(
             inject_failure_at_step=inject_failure_at_step,
         )
         self_telemetry.record_span("remediate_saga", incident_id, status=saga_res["status"])
+        self_telemetry.set_alert(
+            "self_heal_reverted_action",
+            firing=(saga_res["status"] == "blocked_by_safety_gate" or hazards.get("flux_slow_reversion_risk", False)),
+            detail=f"{incident_id}: {saga_res['status']}",
+        )
         repo.append_history(incident_id, "REMEDIATION_SAGA", "system", saga_res)
         return saga_res
 
     @app.get("/telemetry/self")
     def get_self_telemetry() -> dict[str, Any]:
         return self_telemetry.snapshot()
+
+    @app.get("/telemetry/alerts")
+    def get_14b_alerts() -> dict[str, Any]:
+        return {"alerts": self_telemetry.alerts}
+
+    @app.post("/telemetry/alerts/{name}")
+    def set_14b_alert(
+        name: str,
+        firing: bool = Query(...),
+        detail: str = Query(default=""),
+    ) -> dict[str, Any]:
+        return self_telemetry.set_alert(name, firing=firing, detail=detail)
+
+    @app.get("/learn/calibration")
+    def get_calibration() -> dict[str, Any]:
+        return compute_calibration(repo.list_incidents())
+
+    @app.get("/incidents/{incident_id}/pir")
+    def get_pir(incident_id: str) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+        return generate_pir(inc, repo.get_history(incident_id))
 
     @app.get("/health/deadman")
     def get_deadman() -> dict[str, Any]:

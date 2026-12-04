@@ -28,6 +28,58 @@ def _matches_rule(req: RequestObservation, rule: ExclusionRuleConfig) -> bool:
     return bool(rule.match)
 
 
+def evaluate_metric_path(
+    bundle: ScenarioBundle,
+    objective: float,
+    request_error_rate: float | None = None,
+) -> dict[str, Any]:
+    """Second independent R1 path: compute user-visible SLI & amplification from metric_series alone."""
+    error_budget_rate = max(1.0 - objective, 1e-9)
+    metrics = bundle.metrics
+
+    stable_tot = sum(m.value for m in metrics if m.name == "http_requests_total" and m.labels.get("rollout") == "stable")
+    stable_err = sum(m.value for m in metrics if m.name == "http_requests_errors_total" and m.labels.get("rollout") == "stable")
+    canary_tot = sum(m.value for m in metrics if m.name == "http_requests_total" and m.labels.get("rollout") == "canary")
+
+    shed_tot = sum(m.value for m in metrics if m.name == "envoy_http_local_rate_limited")
+    if shed_tot == 0:
+        shed_tot = sum(m.value for m in metrics if m.name == "http_requests_errors_total" and str(m.labels.get("status", "")) == "429")
+
+    rq_total = sum(m.value for m in metrics if m.name == "envoy_cluster_upstream_rq_total")
+    rq_retry = sum(m.value for m in metrics if m.name == "envoy_cluster_upstream_rq_retry")
+
+    if stable_tot > 0:
+        uv_total = int(stable_tot)
+        uv_errors = int(stable_err)
+    else:
+        raw_tot = sum(m.value for m in metrics if m.name == "http_requests_total" and not m.labels.get("rollout"))
+        status_503_err = sum(m.value for m in metrics if m.name == "http_requests_errors_total" and str(m.labels.get("status", "")) == "503")
+        all_err = sum(m.value for m in metrics if m.name == "http_requests_errors_total" and not m.labels.get("rollout"))
+        uv_total = int(max(raw_tot - shed_tot, 0))
+        uv_errors = int(status_503_err if status_503_err > 0 else max(all_err - shed_tot, 0))
+
+    uv_rate = round(uv_errors / uv_total, 6) if uv_total > 0 else 0.0
+    burn_rate = round(uv_rate / error_budget_rate, 3)
+    amp = round((uv_errors + rq_retry) / uv_errors, 2) if (uv_errors > 0 and rq_retry > 0) else 1.0
+    agrees = (
+        request_error_rate is None
+        or abs(uv_rate - request_error_rate) <= 0.002
+    )
+
+    return {
+        "user_visible_total": uv_total,
+        "user_visible_errors": uv_errors,
+        "user_visible_error_rate": uv_rate,
+        "burn_rate": burn_rate,
+        "canary_excluded": int(canary_tot),
+        "shed_excluded": int(shed_tot),
+        "upstream_rq_total": int(rq_total),
+        "upstream_rq_retry": int(rq_retry),
+        "amplification_factor": amp,
+        "agrees_with_request_path": agrees,
+    }
+
+
 def evaluate_observe(
     bundle: ScenarioBundle,
     slo_config: SLOConfig,
@@ -155,6 +207,8 @@ def evaluate_observe(
     else:
         severity = Severity.SEV4
 
+    metric_path = evaluate_metric_path(bundle, objective, request_error_rate=round(user_visible_error_rate, 6))
+
     return ObserveResult(
         service=service,
         objective=objective,
@@ -176,4 +230,5 @@ def evaluate_observe(
         should_page=should_page,
         severity=severity,
         blast_radius=blast_radius,
+        metric_path=metric_path,
     )

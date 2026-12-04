@@ -103,6 +103,40 @@ class SQLAlchemyIncidentRepository:
             db.add(OutboxRow(topic=topic, payload=payload, status="PENDING"))
             db.commit()
 
+    def list_pending_outbox(self) -> list[dict[str, Any]]:
+        with self._session_factory() as db:
+            stmt = select(OutboxRow).where(OutboxRow.status == "PENDING").order_by(OutboxRow.id.asc())
+            return [
+                {"id": r.id, "topic": r.topic, "payload": r.payload, "status": r.status}
+                for r in db.scalars(stmt).all()
+            ]
+
+    def mark_outbox_done(self, outbox_id: int) -> None:
+        with self._session_factory() as db:
+            row = db.get(OutboxRow, outbox_id)
+            if row is not None:
+                row.status = "PROCESSED"
+                db.commit()
+
+    def list_all_corrections(self) -> list[dict[str, Any]]:
+        with self._session_factory() as db:
+            stmt = (
+                select(HistoryEventRow)
+                .where(HistoryEventRow.event_type == "PLAN_EDITED")
+                .order_by(HistoryEventRow.id.asc())
+            )
+            return [
+                {
+                    "id": r.id,
+                    "entity_id": r.entity_id,
+                    "event_type": r.event_type,
+                    "actor": r.actor,
+                    "payload": r.payload,
+                    "created_at": r.created_at.isoformat(),
+                }
+                for r in db.scalars(stmt).all()
+            ]
+
     def upsert_incident(self, incident: dict[str, Any]) -> dict[str, Any]:
         with self._session_factory() as db:
             row = db.get(IncidentRow, incident["id"])
