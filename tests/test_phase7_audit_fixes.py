@@ -174,3 +174,4 @@ def test_r17_separate_outbox_worker_processes_actions_once(tmp_path: Path) -> No
     assert process_outbox_once(worker_repo) == 0  # idempotent drain
     hist = worker_repo.get_history("INC-A-001")
     assert sum(1 for e in hist if e["event_type"] == "OUTBOX_PROCESSED") == 1
+

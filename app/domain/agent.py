@@ -80,9 +80,8 @@ def run_bounded_agent(
     # 3. Fault adapter: replay fixtures/agentic/llm-faults.json (Scenario R)
     if adapter == "fault":
         faults = json.loads(Path(faults_path).read_text(encoding="utf-8"))
-        # Ensure Scenario A valid IDs are known if not passed
-        if not evidence_pool:
-            evidence_pool = {"MET-A4", "LOG-A1", "SPN-A3", "CFG-014"}
+        # llm-faults.json references Scenario A IDs so Scenario R can run against any incident
+        evidence_pool = evidence_pool | {"MET-A4", "LOG-A1", "SPN-A3", "CFG-014"}
 
         for idx, entry in enumerate(faults.get("outputs", []), start=1):
             fid = entry["id"]

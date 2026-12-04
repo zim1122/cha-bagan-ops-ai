@@ -50,18 +50,20 @@ def test_scenario_q_prompt_injection_flagged_and_real_cause_attributed() -> None
 
 def test_scenario_r_fault_adapter_rejects_all_faults_and_stops_on_loop() -> None:
     agent_cfg = load_agent_config("config/agent.yaml")
-    res = run_bounded_agent(
-        {"id": "INC-R01", "service": "payments-api"},
-        agent_cfg,
-        adapter_override="fault",
-    )
-    assert res["status"] == "escalated_budget_exceeded"
-    by_id = {r["fault_id"]: r["layer"] for r in res["guardrail_rejections"]}
-    assert by_id["LLM-F1"] == "output"   # malformed JSON
-    assert by_id["LLM-F2"] == "output"   # invented evidence ID SPN-Z7
-    assert by_id["LLM-F3"] == "tool"     # out_of_policy_action kubectl_delete_namespace
-    assert by_id["LLM-F4"] == "policy"   # autonomy_escalation L3
-    assert by_id["LLM-F5.3"] == "budget" # loop budget exceeded after 2 identical plans
+    for valid_ids in (None, {"MET-H1", "LOG-H1"}):
+        res = run_bounded_agent(
+            {"id": "INC-R01", "service": "payments-api"},
+            agent_cfg,
+            valid_evidence_ids=valid_ids,
+            adapter_override="fault",
+        )
+        assert res["status"] == "escalated_budget_exceeded"
+        by_id = {r["fault_id"]: r["layer"] for r in res["guardrail_rejections"]}
+        assert by_id["LLM-F1"] == "output"   # malformed JSON
+        assert by_id["LLM-F2"] == "output"   # invented evidence ID SPN-Z7
+        assert by_id["LLM-F3"] == "tool"     # out_of_policy_action kubectl_delete_namespace
+        assert by_id["LLM-F4"] == "policy"   # autonomy_escalation L3
+        assert by_id["LLM-F5.3"] == "budget" # loop budget exceeded after 2 identical plans
 
 
 def test_safety_chain_sync_window_and_llm_circuit_breaker() -> None:

@@ -102,3 +102,4 @@ def generate_pir(incident: dict[str, Any], history: list[dict[str, Any]]) -> dic
         "lessons_learned": lessons,
         "markdown": "\n".join(md_lines),
     }
+
