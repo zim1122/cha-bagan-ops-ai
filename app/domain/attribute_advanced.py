@@ -9,8 +9,23 @@ from app.domain.observe_advanced import _sum_window, compute_counter_deltas
 OFF_EDGE_SERVICES = ("fx-rates-cache", "settlement-service", "notification-service")
 
 
+def _extract_resource_service_name(resource: dict[str, Any]) -> str | None:
+    """Extract service.name from an OTLP resource dict (KV list or flat mapping)."""
+    attrs = resource.get("attributes")
+    if isinstance(attrs, list):
+        for item in attrs:
+            if item.get("key") == "service.name":
+                val = item.get("value", {})
+                if isinstance(val, dict):
+                    return str(val.get("stringValue") or "") or None
+                return str(val) or None
+    elif isinstance(attrs, dict) and attrs.get("service.name"):
+        return str(attrs["service.name"])
+    return None
+
+
 def _collect_alerting_services(raw: dict[str, Any]) -> list[str]:
-    """Identify all destination/workload services emitting 5xx in the trailing 60 minutes."""
+    """Identify all destination/workload services emitting 5xx or error/alert logs."""
     alerting: set[str] = set()
     for s in raw.get("counters", []):
         if s.get("type") == "gauge":
@@ -23,6 +38,28 @@ def _collect_alerting_services(raw: dict[str, Any]) -> list[str]:
                 for key in ("destination_service", "source_workload"):
                     if labels.get(key):
                         alerting.add(str(labels[key]))
+
+    for rl in raw.get("otlp", {}).get("logs", {}).get("resourceLogs", []):
+        svc = _extract_resource_service_name(rl.get("resource", {}))
+        if not svc:
+            continue
+        for sl in rl.get("scopeLogs", []):
+            for lr in sl.get("logRecords", []):
+                sev_text = str(lr.get("severityText") or "").upper()
+                sev_num = lr.get("severityNumber") or 0
+                raw_body = lr.get("body", "")
+                body_str = (
+                    str(raw_body.get("stringValue", ""))
+                    if isinstance(raw_body, dict)
+                    else str(raw_body)
+                ).lower()
+                if (
+                    sev_text in ("ERROR", "WARN", "FATAL")
+                    or (isinstance(sev_num, (int, float)) and sev_num >= 13)
+                    or any(tok in body_str for tok in ("alert firing", "503", "500", "timeout", "overload", "failed"))
+                ):
+                    alerting.add(svc)
+
     return sorted(alerting)
 
 
@@ -82,6 +119,12 @@ def _classify_mesh_signals(raw: dict[str, Any]) -> dict[str, Any]:
     if "envoy_cluster_upstream_rq_pending_overflow" not in present_envoy_stats and matcher:
         missing_stats.append("envoy_cluster_upstream_rq_pending_overflow")
 
+    outlier_mode = (
+        "full"
+        if uh_source > 0
+        else ("partial" if ejections_max > 0 else "none")
+    )
+
     return {
         "uo_source": int(uo_source),
         "uo_waypoint": int(uo_waypoint),
@@ -92,6 +135,7 @@ def _classify_mesh_signals(raw: dict[str, Any]) -> dict[str, Any]:
         "pending_overflow": int(pending_overflow),
         "active_overflow": int(active_overflow),
         "ejections_active_max": int(ejections_max),
+        "outlier_ejection_mode": outlier_mode,
         "missing_stats": missing_stats,
     }
 
@@ -131,6 +175,7 @@ def evaluate_advanced_attribute(
     # Determine dominant failure mechanism from telemetry
     has_uo = (mesh["uo_source"] > 0 or mesh["uo_waypoint"] > 0)
     has_uh = mesh["uh_source"] > 0
+    has_partial_ejection = mesh["ejections_active_max"] > 0 and not has_uh
     has_active_overflow = mesh["active_overflow"] > 0
     has_app_503 = mesh["app_503_source"] > 0 and mesh["app_503_dest"] > 0 and not has_uo and not has_uh
 
@@ -182,9 +227,17 @@ def evaluate_advanced_attribute(
                     ruled_out.append(f"{path or src} ruled out: limit was not reduced ({ev.get('previous')} -> {ev.get('current')})")
             except (TypeError, ValueError):
                 score += 4.0
-        elif has_uh and ("outlier" in field.lower() or "consecutive" in field.lower() or "eject" in msg.lower()):
-            score += 7.0
-            reasons.append("outlier detection tightening matches 503 UH and active ejections")
+        elif (has_uh or has_partial_ejection) and (
+            "outlier" in field.lower() or "consecutive" in field.lower() or "eject" in msg.lower()
+        ):
+            if has_uh:
+                score += 7.0
+                reasons.append("outlier detection tightening matches 503 UH and full endpoint ejection")
+            else:
+                score += 6.5
+                reasons.append(
+                    f"partial outlier ejection detected ({mesh['ejections_active_max']} pods ejected, no 503 UH because healthy endpoints remain)"
+                )
         elif src == "feature_flag" and (has_app_503 or observe_adv.get("latency_sli", {}).get("firing")):
             flag_name = str(ev.get("flag") or "").lower()
             is_edge_flag = any(svc in flag_name for svc in ("ledger", "payment", "kyc", "fx-rates-service", "checkout", "pool"))

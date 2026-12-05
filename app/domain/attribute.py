@@ -126,21 +126,31 @@ def evaluate_attribute(
             summary=f"Blast radius limited to replica {pod_name}; {observe.service} is not the cause.",
         )
 
-    # Case 2: Canary-isolated spike (Scenario B)
+    # Case 2: Canary-isolated spike (Scenario B — both standard and corrected readings)
     canary_excl = next((e for e in observe.exclusions if e.rule_id == "canary-route"), None)
-    if not observe.should_page and canary_excl and canary_excl.excluded_count > 0:
+    if canary_excl and canary_excl.excluded_count > 0 and (
+        not observe.should_page or canary_excl.excluded_count > observe.user_visible_errors
+    ):
         ev = _collect_evidence_for_target(bundle)
         cand = AttributionCandidate(
             object_ref="canary-route",
-            mechanism=f"error spike isolated to canary route ({canary_excl.excluded_count} excluded); user-visible burn rate {observe.burn_rate}x",
+            mechanism=(
+                f"error spike isolated to canary route ({canary_excl.excluded_count} excluded); "
+                f"user-visible burn rate {observe.burn_rate}x"
+            ),
             score=10.0,
             evidence_ids=ev,
+        )
+        ruled_msg = (
+            f"{observe.service} stable rollout ruled out: edge burn rate {observe.burn_rate}x below page threshold"
+            if not observe.should_page
+            else f"{observe.service} stable rollout ruled out as primary source: {canary_excl.excluded_count} canary errors dominate {observe.user_visible_errors} user-visible errors"
         )
         return AttributionResult(
             status="canary_isolated",
             primary_cause=cand,
             candidates=[cand],
-            ruled_out=[f"{observe.service} stable rollout ruled out: edge burn rate {observe.burn_rate}x below page threshold"],
+            ruled_out=[ruled_msg],
             safety_holds=safety_holds,
             summary="Error spike attributed to canary route rather than the stable service.",
         )

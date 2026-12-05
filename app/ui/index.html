@@ -286,7 +286,7 @@
           <div class="row" style="margin-top:0;">
             <select id="adapterSelect">
               <option value="rules">rules (deterministic)</option>
-              <option value="llm">llm (Ollama + circuit breaker)</option>
+              <option value="llm">llm (Ollama / Gemini / Groq + breaker)</option>
               <option value="fault">fault (Scenario R llm-faults)</option>
             </select>
             <button class="primary" onclick="runAgent()">Run Bounded Agent</button>
@@ -333,13 +333,14 @@
             <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="symptomResolvedChk" checked /> symptom_resolved</label>
             <button onclick="recordVerification()">Verify</button>
             <button class="primary" onclick="closeIncident()">Close Incident</button>
+            <button onclick="reopenIncident()">Reopen</button>
           </div>
           <div id="planStatusBody" style="margin-top:10px;"></div>
         </div>
       </div>
 
       <div class="card">
-        <h3><span>Audit & Decision History</span></h3>
+        <h3><span>Audit & Decision History (BST +06:00)</span></h3>
         <div id="historyBody"></div>
       </div>
     </div>
@@ -533,6 +534,11 @@
     `;
   }
 
+  function formatBST(ev) {
+    if (ev && ev.display_time_bst) return ev.display_time_bst;
+    return (ev && ev.created_at) ? ev.created_at : "";
+  }
+
   function renderHistory(events) {
     const el = document.getElementById("historyBody");
     if (!events.length) {
@@ -541,9 +547,9 @@
     }
     el.innerHTML = `
       <table>
-        <thead><tr><th>#</th><th>Event</th><th>Actor</th><th>Time</th><th>Payload</th></tr></thead>
+        <thead><tr><th>#</th><th>Event</th><th>Actor</th><th>Time (BST +06:00)</th><th>Payload</th></tr></thead>
         <tbody>
-          ${events.map(e => `<tr><td>${e.id}</td><td><code>${e.event_type}</code></td><td>${e.actor}</td><td>${e.created_at}</td><td><code>${JSON.stringify(e.payload).slice(0, 120)}</code></td></tr>`).join("")}
+          ${events.map(e => `<tr><td>${e.id}</td><td><code>${e.event_type}</code></td><td>${e.actor}</td><td>${formatBST(e)}</td><td><code>${JSON.stringify(e.payload).slice(0, 120)}</code></td></tr>`).join("")}
         </tbody>
       </table>
     `;
@@ -676,6 +682,16 @@
       body: JSON.stringify({ actor: "operator-ui", summary: "Closed via Operator UI" }),
     });
     showToast("Incident closed");
+    await selectIncident(currentId);
+  }
+
+  async function reopenIncident() {
+    if (!currentId) return;
+    await api(`/incidents/${currentId}/reopen`, {
+      method: "POST",
+      body: JSON.stringify({ actor: "operator-ui", rationale: "Reopened via Operator UI", target_status: "ATTRIBUTED" }),
+    });
+    showToast("Incident reopened -> ATTRIBUTED");
     await selectIncident(currentId);
   }
 

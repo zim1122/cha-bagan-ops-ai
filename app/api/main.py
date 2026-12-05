@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from app.adapters.advanced_loader import load_advanced_scenario
 from app.adapters.db.repository import SQLAlchemyIncidentRepository, create_session_factory
 from app.adapters.fixture_loader import load_part1_fixture
-from app.adapters.llm_client import call_ollama
+from app.adapters.llm_client import call_llm
 from app.api.schemas import (
     ActionExecuteRequest,
     ApprovalRequest,
@@ -21,6 +22,7 @@ from app.api.schemas import (
     IncidentPatchRequest,
     PlanCreateRequest,
     PlanEditRequest,
+    ReopenRequest,
     VerificationRequest,
     api_error,
 )
@@ -40,6 +42,24 @@ from app.domain.verify import evaluate_verification
 
 
 ALLOWED_ACTION_ROLES = {"sre", "incident_commander", "admin", "operator"}
+_BST_TZ = timezone(timedelta(hours=6))
+
+
+def _to_bst(iso_ts: str | None) -> str | None:
+    """Convert stored UTC ISO timestamp to Bangladesh Standard Time (+06:00) for display."""
+    if not iso_ts:
+        return iso_ts
+    try:
+        dt = datetime.fromisoformat(str(iso_ts).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(_BST_TZ).isoformat()
+    except ValueError:
+        return iso_ts
+
+
+def _with_bst_history(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{**ev, "display_time_bst": _to_bst(ev.get("created_at"))} for ev in events]
 
 
 def create_app(
@@ -295,7 +315,8 @@ def create_app(
         inc = repo.get_incident(incident_id)
         if inc is None:
             raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
-        inc["history"] = repo.get_history(incident_id)
+        inc["history"] = _with_bst_history(repo.get_history(incident_id))
+        inc["display_timezone"] = "+06:00"
         return inc
 
     @app.post("/incidents/{incident_id}/attribution")
@@ -639,6 +660,25 @@ def create_app(
         repo.append_history(incident_id, "INCIDENT_CLOSED", body.actor, body.model_dump())
         return updated
 
+    @app.post("/incidents/{incident_id}/reopen")
+    def reopen_incident(incident_id: str, body: ReopenRequest) -> dict[str, Any]:
+        inc = repo.get_incident(incident_id)
+        if inc is None:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
+
+        current = IncidentStatus(inc["status"])
+        target = IncidentStatus(body.target_status)
+        try:
+            validate_transition(current, target)
+        except InvalidTransitionError as exc:
+            raise api_error(409, "INVALID_STATE_TRANSITION", str(exc), f"Current status is {current.value}.")
+
+        updated = repo.upsert_incident(
+            {"id": incident_id, "scenario": inc["scenario"], "service": inc["service"], "status": target.value, "severity": inc["severity"]}
+        )
+        repo.append_history(incident_id, "INCIDENT_REOPENED", body.actor, body.model_dump())
+        return updated
+
     @app.get("/revisions")
     def get_revisions(path: str | None = Query(default=None)) -> dict[str, Any]:
         revs: list[dict[str, Any]] = []
@@ -653,7 +693,12 @@ def create_app(
         events = repo.get_history(entity_id)
         if not events:
             raise api_error(404, "HISTORY_NOT_FOUND", f"No history found for '{entity_id}'.", "Check the entity ID.")
-        return {"entity_id": entity_id, "count": len(events), "events": events}
+        return {
+            "entity_id": entity_id,
+            "display_timezone": "+06:00",
+            "count": len(events),
+            "events": _with_bst_history(events),
+        }
 
     @app.post("/agent/kill-switch")
     def set_kill_switch(enabled: bool = Query(...), actor: str = Query(default="operator")) -> dict[str, Any]:
@@ -714,7 +759,7 @@ def create_app(
             untrusted_texts=untrusted_texts,
             valid_evidence_ids=valid_ids,
             adapter_override=adapter,
-            llm_caller=call_ollama,
+            llm_caller=call_llm,
             prior_correction=prior_correction,
         )
         self_telemetry.record_span("agent_run", incident_id, status=result["status"])

@@ -175,3 +175,120 @@ def test_r17_separate_outbox_worker_processes_actions_once(tmp_path: Path) -> No
     hist = worker_repo.get_history("INC-A-001")
     assert sum(1 for e in hist if e["event_type"] == "OUTBOX_PROCESSED") == 1
 
+
+def test_scenario_o_alert_storm_and_outlier_variants() -> None:
+    slo = load_slo_config("config/slo.yaml")
+
+    raw_o = load_advanced_scenario("O")
+    obs_o = evaluate_advanced_observe(raw_o, slo)
+    attr_o = evaluate_advanced_attribute(raw_o, obs_o, correlate_signals(raw_o, obs_o))
+    assert attr_o["alert_storm"]["alerting_service_count"] >= 15
+    assert attr_o["alert_storm"]["collapsed_into_single_incident"] is True
+    assert attr_o["primary_cause"] is not None
+    assert "ledger-service" in attr_o["primary_cause"]["path"]
+
+    raw_partial = load_advanced_scenario("outlier-partial")
+    obs_partial = evaluate_advanced_observe(raw_partial, slo)
+    attr_partial = evaluate_advanced_attribute(raw_partial, obs_partial, correlate_signals(raw_partial, obs_partial))
+    assert attr_partial["status"] == "attributed"
+    assert attr_partial["mesh_classification"]["outlier_ejection_mode"] == "partial"
+    assert "outlierDetection" in attr_partial["primary_cause"]["field"]
+
+    raw_full = load_advanced_scenario("outlier-full")
+    obs_full = evaluate_advanced_observe(raw_full, slo)
+    attr_full = evaluate_advanced_attribute(raw_full, obs_full, correlate_signals(raw_full, obs_full))
+    assert attr_full["status"] == "attributed"
+    assert attr_full["mesh_classification"]["outlier_ejection_mode"] == "full"
+    assert "outlierDetection" in attr_full["primary_cause"]["field"]
+
+
+def test_part1_standard_scenario_b_canary_isolated() -> None:
+    slo = load_slo_config("config/slo.yaml")
+    bundle_b = load_part1_fixture("B", corrected=False)
+    obs_b = evaluate_observe(bundle_b, slo)
+    attr_b = evaluate_attribute(bundle_b, obs_b, slo)
+    assert attr_b.status == "canary_isolated"
+    assert attr_b.primary_cause is not None
+    assert attr_b.primary_cause.object_ref == "canary-route"
+
+
+def test_section9_reopen_and_section3_bst_display(tmp_path: Path) -> None:
+    client = TestClient(create_app(database_url=f"sqlite:///{tmp_path / 'reopen.db'}"))
+    assert client.post("/scenarios/A/ingest?corrected=true").status_code == 201
+    assert client.post("/incidents/INC-A-001/attribution", json={"decision": "confirm", "actor": "sre-1", "rationale": "ok"}).status_code == 200
+    assert client.post("/incidents/INC-A-001/plans", json={"ladder_level": "roll_back", "action": "open_revert_pr", "target": "DestinationRule/ledger-service", "actor": "agent"}).status_code == 201
+    assert client.post("/incidents/INC-A-001/approvals", json={"decision": "approve", "actor": "sre-1", "role": "sre", "rationale": "ok"}).status_code == 200
+    assert client.post("/incidents/INC-A-001/actions", json={"idempotency_key": "cls-1", "actor": "sre-1", "role": "sre"}).status_code == 200
+    assert client.post("/incidents/INC-A-001/verification", json={"cause_removed": True, "symptom_resolved": True, "actor": "sre-1", "notes": "clean"}).status_code == 200
+    assert client.post("/incidents/INC-A-001/closure", json={"actor": "sre-1", "summary": "resolved"}).status_code == 200
+
+    r_reopen = client.post(
+        "/incidents/INC-A-001/reopen",
+        json={"actor": "sre-2", "rationale": "symptom recurred", "target_status": "ATTRIBUTED"},
+    )
+    assert r_reopen.status_code == 200
+    assert r_reopen.json()["status"] == "ATTRIBUTED"
+
+    hist = client.get("/history/INC-A-001")
+    assert hist.status_code == 200
+    body = hist.json()
+    assert body["display_timezone"] == "+06:00"
+    assert all(e["display_time_bst"].endswith("+06:00") for e in body["events"])
+    assert any(e["event_type"] == "INCIDENT_REOPENED" for e in body["events"])
+
+
+def test_llm_multi_provider_circuit_breaker_fallback(monkeypatch, tmp_path: Path) -> None:
+    from app.adapters.llm_client import call_llm
+    from app.domain.config import load_agent_config
+
+    cfg = load_agent_config("config/agent.yaml")
+    # Missing API key for gemini raises RuntimeError cleanly
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    try:
+        call_llm("test", cfg)
+        assert False, "Expected RuntimeError when GEMINI_API_KEY missing"
+    except RuntimeError as exc:
+        assert "GEMINI_API_KEY" in str(exc)
+
+    # Full agent run with adapter=llm and missing key opens circuit breaker and falls back to rules
+    client = TestClient(create_app(database_url=f"sqlite:///{tmp_path / 'llm_fb.db'}"))
+    assert client.post("/scenarios/A/ingest?corrected=true").status_code == 201
+    r_run = client.post("/incidents/INC-A-001/agent/run?adapter=llm")
+    assert r_run.status_code == 200
+    data = r_run.json()
+    assert data["adapter"] == "llm"
+    assert data["degraded_reason"] is not None
+    assert data["proposed_plan"] is not None
+
+
+def test_section19_ten_ports_and_contracts(tmp_path: Path) -> None:
+    import app.ports as ports
+    from app.adapters.telemetry_clients import TelemetryQueryClient
+
+    required_ports = [
+        "MetricsQuery",
+        "LogQuery",
+        "TraceQuery",
+        "ChangeEvent",
+        "Remediation",
+        "Reasoning",
+        "Notification",
+        "AuditStore",
+        "Clock",
+        "IncidentCommand",
+    ]
+    for name in required_ports:
+        assert hasattr(ports, name), f"Missing Section 19 port {name}"
+
+    tq = TelemetryQueryClient()
+    assert isinstance(tq, ports.MetricsQuery)
+    assert isinstance(tq, ports.LogQuery)
+    assert isinstance(tq, ports.TraceQuery)
+
+    repo = SQLAlchemyIncidentRepository(create_session_factory(f"sqlite:///{tmp_path / 'ports.db'}"))
+    assert isinstance(repo, ports.AuditStore)
+    assert isinstance(repo, ports.IncidentCommand)
+
+

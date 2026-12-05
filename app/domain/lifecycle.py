@@ -55,7 +55,10 @@ ALLOWED_TRANSITIONS: dict[IncidentStatus, set[IncidentStatus]] = {
         IncidentStatus.MANUAL_REVIEW,
         IncidentStatus.CLOSED,
     },
-    IncidentStatus.CLOSED: set(),
+    IncidentStatus.CLOSED: {
+        IncidentStatus.OBSERVING,
+        IncidentStatus.ATTRIBUTED,
+    },
 }
 
 

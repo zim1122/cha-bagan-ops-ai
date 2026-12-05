@@ -70,3 +70,9 @@ class ClosureRequest(BaseModel):
     actor: str = Field(..., min_length=1)
     summary: str = Field(..., min_length=1)
 
+
+class ReopenRequest(BaseModel):
+    actor: str = Field(..., min_length=1)
+    rationale: str = Field(..., min_length=1)
+    target_status: str = Field(default="ATTRIBUTED", pattern="^(ATTRIBUTED|OBSERVING)$")
+
