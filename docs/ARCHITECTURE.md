@@ -42,13 +42,14 @@ The domain core (`app/domain/`) owns all business logic and port protocols (`app
 
 | Pattern | Where Implemented | Purpose |
 |---|---|---|
-| **Pipes & Filters** | `observe` → `correlate` → `attribute` → `agent` → `remediate` → `verify` | Typed stage outputs; any stage can halt or route to manual review |
-| **Strategy + Specification** | `app/domain/config.py`, `app/domain/observe.py` | Config-driven exclusion rules, `occurrences`/`timeslices`, autonomy levels |
-| **Chain of Responsibility** | `app/domain/safety_chain.py` | `KillSwitch → HumanRecency → Emergency → SelfHeal → Idempotency → Autonomy` |
-| **State Machine** | `app/domain/lifecycle.py` | Enforces valid Section 9 incident transitions |
-| **Command + Saga** | `app/domain/remediate.py` | Compensable GitOps steps (`close_revert_pr`, `revert_merge_commit`) |
-| **Transactional Outbox** | `app/adapters/db/models.py` (`OutboxRow`) | Reliable action dispatch without duplicates |
-| **Event Sourcing / Audit** | `HistoryEventRow` + `AGENT_TRAJECTORY` | Full decision history and step-by-step trajectory replay |
+| **Pipes & Filters** | `observe` → `correlate` → `attribute` → `agent` → `remediate` → `verify` → `learn` | Typed stage outputs; any stage can halt or route to manual review |
+| **Strategy + Specification** | `app/domain/config.py`, `app/domain/observe.py` | Config-driven exclusion rules, `occurrences`/`timeslices`, ladder, autonomy |
+| **Chain of Responsibility** | `app/domain/safety_chain.py` | `KillSwitch → HumanRecency → Emergency → SelfHeal → SyncWindow → Idempotency → BlastRadius → Autonomy → Approval` |
+| **State Machine** | `app/domain/lifecycle.py` | Enforces valid Section 9 incident transitions (including `CLOSED → ATTRIBUTED` reopen) |
+| **Command + Saga** | `app/domain/remediate.py`, `app/adapters/remediation_adapters.py` | Dual adapters (`simulated_cluster` / `git_pr`), idempotency, reverse compensations |
+| **Transactional Outbox** | `app/adapters/db/repository.py` (`execute_action_transaction`) | Incident state, idempotency, outbox & audit written in ONE DB transaction |
+| **Event Sourcing + CQRS** | `app/domain/events.py` (`rebuild_incident_from_events`) | State & `/projection` rebuilt directly from append-only event stream |
 | **Anti-Corruption Layer** | `normalize_span_attributes`, `validate_model_output` | Normalizes OTLP semconv and validates raw LLM JSON at boundaries |
-| **Circuit Breaker** | `app/domain/agent.py`, `app/adapters/telemetry_clients.py` | Falls back to `rules` / labelled `degraded` mode on adapter outage |
+| **Circuit Breaker, Bulkhead, Retry Budget** | `app/domain/resilience.py`, `app/adapters/telemetry_clients.py` | Stateful `CLOSED → OPEN → HALF_OPEN` breaker, bounded concurrency & retry cap |
+| **Observer / Domain Events** | `app/domain/events.py` (`DomainEventBus`) | Decouples stages from `InMemoryNotificationAdapter` & `SelfTelemetryRegistry` |
 

@@ -93,12 +93,18 @@ class ApprovalsConfig(BaseModel):
     on_timeout: str = "escalate"
 
 
+class AdaptersConfig(BaseModel):
+    telemetry: str = "fixture"     # fixture | live
+    remediation: str = "git_pr"    # git_pr | simulated_cluster
+
+
 class AgentConfig(BaseModel):
     reasoning: ReasoningConfig = Field(default_factory=ReasoningConfig)
     autonomy: AutonomyConfig = Field(default_factory=AutonomyConfig)
     tools: ToolsAllowlistConfig = Field(default_factory=ToolsAllowlistConfig)
     budgets: BudgetsConfig = Field(default_factory=BudgetsConfig)
     approvals: ApprovalsConfig = Field(default_factory=ApprovalsConfig)
+    adapters: AdaptersConfig = Field(default_factory=AdaptersConfig)
 
 
 def load_slo_config(path: str | Path = "config/slo.yaml") -> SLOConfig:

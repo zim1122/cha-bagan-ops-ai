@@ -36,3 +36,7 @@ budgets:                    # per incident unless stated
 approvals:
   timeout_minutes: 10
   on_timeout: escalate      # never auto-approve
+
+adapters:
+  telemetry: fixture        # fixture | live
+  remediation: git_pr       # git_pr | simulated_cluster

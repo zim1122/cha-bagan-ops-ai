@@ -13,6 +13,7 @@ from app.domain.guardrails import (
     validate_model_output,
     validate_tool_call,
 )
+from app.domain.resilience import CircuitBreaker
 from app.domain.safety_chain import SafetyContext, evaluate_safety_chain
 from app.ports.reasoning import LLMCaller
 
@@ -26,6 +27,7 @@ def run_bounded_agent(
     faults_path: str | Path = "fixtures/agentic/llm-faults.json",
     llm_caller: LLMCaller | None = None,
     prior_correction: dict[str, Any] | None = None,
+    circuit_breaker: CircuitBreaker | None = None,
 ) -> dict[str, Any]:
     """Execute the bounded agent loop with 5-layer guardrails, safety chain, and trajectory recording."""
     adapter = adapter_override or agent_config.reasoning.adapter
@@ -139,9 +141,10 @@ def run_bounded_agent(
             )
             if llm_caller is None:
                 raise RuntimeError("No LLM caller adapter wired")
-            raw_llm = llm_caller(prompt, agent_config)
+            cb = circuit_breaker or CircuitBreaker(name="llm_reasoning", failure_threshold=1)
+            raw_llm = cb.call(llm_caller, prompt, agent_config)
             accepted_plan = validate_model_output(raw_llm, evidence_pool, agent_config)
-            trajectory.append({"step": 2, "event": "LLM_PLAN_VALIDATED", "plan": accepted_plan})
+            trajectory.append({"step": 2, "event": "LLM_PLAN_VALIDATED", "breaker_state": cb.state, "plan": accepted_plan})
         except Exception as exc:
             degraded_reason = f"LLM circuit breaker opened ({exc}); fell back to rules adapter."
             trajectory.append({"step": 2, "event": "LLM_FALLBACK_TO_RULES", "reason": degraded_reason})

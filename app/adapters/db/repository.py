@@ -118,6 +118,45 @@ class SQLAlchemyIncidentRepository:
                 row.status = "PROCESSED"
                 db.commit()
 
+    def execute_action_transaction(
+        self,
+        incident_id: str,
+        next_status: str,
+        idempotency_key: str,
+        result_body: dict[str, Any],
+        actor: str,
+        outbox_topic: str = "remediation_actions",
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """Atomically persist incident state, idempotency key, outbox message, and audit event in ONE transaction."""
+        with self._session_factory() as db:
+            row = db.get(IncidentRow, incident_id)
+            if row is None:
+                raise KeyError(f"Incident '{incident_id}' not found")
+            row.status = next_status
+            if not dry_run:
+                if db.get(IdempotencyKeyRow, idempotency_key) is None:
+                    db.add(
+                        IdempotencyKeyRow(
+                            key=idempotency_key,
+                            entity_id=incident_id,
+                            response_status=200,
+                            response_body=result_body,
+                        )
+                    )
+                db.add(OutboxRow(topic=outbox_topic, payload=result_body, status="PENDING"))
+            db.add(
+                HistoryEventRow(
+                    entity_id=incident_id,
+                    event_type="ACTION_EXECUTED",
+                    actor=actor,
+                    payload=result_body,
+                )
+            )
+            db.commit()
+            db.refresh(row)
+            return self._row_to_dict(row)
+
     def list_all_corrections(self) -> list[dict[str, Any]]:
         with self._session_factory() as db:
             stmt = (

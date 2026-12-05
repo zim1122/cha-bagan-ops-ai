@@ -16,6 +16,7 @@ class SafetyContext:
     deny_sync_window_active: bool = False
     idempotency_key: str | None = None
     approved: bool = False
+    requires_approval: bool = False
     blast_radius_wide: bool = False
     kill_switch: bool = False
     decisions: list[dict[str, Any]] = field(default_factory=list)
@@ -60,6 +61,16 @@ class SelfHealControllerGuard:
         return True, "no_self_heal_conflict"
 
 
+class SyncWindowGuard:
+    name = "sync_window"
+    def check(self, ctx: SafetyContext) -> tuple[bool, str]:
+        if ctx.deny_sync_window_active and ctx.action in ("gitops_sync", "argocd_sync", "sync_application") and not ctx.approved:
+            return False, "GitOps deny sync window is active; sync blocked until window closes or approved override."
+        if ctx.deny_sync_window_active:
+            return True, "deny_sync_window_noted: self-heal suspended during deny window"
+        return True, "no_deny_sync_window"
+
+
 class IdempotencyGuard:
     name = "idempotency"
     def check(self, ctx: SafetyContext) -> tuple[bool, str]:
@@ -68,14 +79,30 @@ class IdempotencyGuard:
         return True, "idempotency_key_present"
 
 
+class BlastRadiusGuard:
+    name = "blast_radius"
+    def check(self, ctx: SafetyContext) -> tuple[bool, str]:
+        if ctx.blast_radius_wide and not ctx.approved:
+            return False, "Wide blast radius requires explicit human approval."
+        return True, "blast_radius_acceptable"
+
+
 class AutonomyLevelGuard:
     name = "autonomy_level"
     def check(self, ctx: SafetyContext) -> tuple[bool, str]:
+        if ctx.autonomy_level not in ("L0", "L1", "L2", "L3"):
+            return False, f"Invalid autonomy level '{ctx.autonomy_level}'."
         if ctx.autonomy_level == "L0":
             return False, "Autonomy level L0 (observe only) does not permit execution."
-        if ctx.autonomy_level in ("L1", "L2") and not ctx.approved:
-            return False, f"Autonomy level {ctx.autonomy_level} requires named human approval before execution."
-        return True, f"autonomy_{ctx.autonomy_level}_permitted"
+        return True, f"autonomy_{ctx.autonomy_level}_in_range"
+
+
+class ApprovalGuard:
+    name = "approval"
+    def check(self, ctx: SafetyContext) -> tuple[bool, str]:
+        if (ctx.requires_approval or ctx.autonomy_level in ("L1", "L2")) and not ctx.approved:
+            return False, f"Named human approval required for autonomy {ctx.autonomy_level}."
+        return True, "approval_satisfied"
 
 
 DEFAULT_SAFETY_CHAIN: list[SafetyHandler] = [
@@ -83,8 +110,11 @@ DEFAULT_SAFETY_CHAIN: list[SafetyHandler] = [
     HumanRecencyGuard(),
     EmergencyPatternGuard(),
     SelfHealControllerGuard(),
+    SyncWindowGuard(),
     IdempotencyGuard(),
+    BlastRadiusGuard(),
     AutonomyLevelGuard(),
+    ApprovalGuard(),
 ]
 
 

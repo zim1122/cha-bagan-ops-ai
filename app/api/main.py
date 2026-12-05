@@ -14,6 +14,8 @@ from app.adapters.advanced_loader import load_advanced_scenario
 from app.adapters.db.repository import SQLAlchemyIncidentRepository, create_session_factory
 from app.adapters.fixture_loader import load_part1_fixture
 from app.adapters.llm_client import call_llm
+from app.adapters.remediation_adapters import build_remediation_adapter
+from app.adapters.support_adapters import InMemoryNotificationAdapter
 from app.api.schemas import (
     ActionExecuteRequest,
     ApprovalRequest,
@@ -31,6 +33,7 @@ from app.domain.attribute import evaluate_attribute
 from app.domain.attribute_advanced import evaluate_advanced_attribute
 from app.domain.config import export_slo_rules, load_agent_config, load_slo_config
 from app.domain.correlate import correlate_signals
+from app.domain.events import DomainEvent, DomainEventBus, rebuild_incident_from_events
 from app.domain.learn import compute_calibration, find_applicable_correction, generate_pir
 from app.domain.lifecycle import InvalidTransitionError, validate_transition
 from app.domain.meta_telemetry import SelfTelemetryRegistry
@@ -73,6 +76,13 @@ def create_app(
     instance_id = os.getenv("INSTANCE_ID", "api-1")
     runtime_agent_cfg = load_agent_config(agent_path)
     self_telemetry = SelfTelemetryRegistry()
+    notifier = InMemoryNotificationAdapter()
+    event_bus = DomainEventBus()
+    event_bus.subscribe("*", notifier.on_domain_event)
+    event_bus.subscribe(
+        "*",
+        lambda ev: self_telemetry.record_span(f"event:{ev.event_type}", ev.entity_id, detail=ev.actor),
+    )
 
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(_req: Request, exc: RequestValidationError) -> JSONResponse:
@@ -566,7 +576,11 @@ def create_app(
         return {"incident_id": incident_id, "escalated": False, "status": inc["status"]}
 
     @app.post("/incidents/{incident_id}/actions")
-    def execute_action(incident_id: str, body: ActionExecuteRequest) -> JSONResponse:
+    def execute_action(
+        incident_id: str,
+        body: ActionExecuteRequest,
+        remediation_adapter: str | None = Query(default=None),
+    ) -> JSONResponse:
         inc = repo.get_incident(incident_id)
         if inc is None:
             raise api_error(404, "INCIDENT_NOT_FOUND", f"Incident '{incident_id}' not found.", "Verify the incident ID.")
@@ -597,22 +611,36 @@ def create_app(
         if current not in (IncidentStatus.REMEDIATING, IncidentStatus.AWAITING_APPROVAL, IncidentStatus.PLANNING):
             raise api_error(409, "INVALID_STATE_TRANSITION", f"Cannot execute action in status {current.value}.", "Prior state retained.")
 
-        next_status = IncidentStatus.VERIFYING if not body.dry_run else current
-        updated = repo.upsert_incident(
-            {"id": incident_id, "scenario": inc["scenario"], "service": inc["service"], "status": next_status.value, "severity": inc["severity"]}
+        rem_mode = remediation_adapter or os.getenv("REMEDIATION_ADAPTER") or runtime_agent_cfg.adapters.remediation
+        rem_impl = build_remediation_adapter(rem_mode)
+        rem_effect = rem_impl.execute_action(
+            action=str(plan.get("action", "open_revert_pr")),
+            target=str(plan.get("target", inc["service"])),
+            idempotency_key=body.idempotency_key,
+            dry_run=body.dry_run,
         )
+
+        next_status = IncidentStatus.VERIFYING if not body.dry_run else current
         result_body = {
             "incident_id": incident_id,
             "action": plan.get("action"),
             "target": plan.get("target"),
+            "adapter": rem_effect.get("adapter"),
+            "effect": rem_effect.get("effect"),
             "dry_run": body.dry_run,
-            "status": updated["status"],
+            "status": next_status.value,
             "replayed": False,
         }
-        if not body.dry_run:
-            repo.save_idempotency(body.idempotency_key, incident_id, 200, result_body)
-            repo.enqueue_outbox("remediation_actions", result_body)
-        repo.append_history(incident_id, "ACTION_EXECUTED", body.actor, result_body)
+        repo.execute_action_transaction(
+            incident_id=incident_id,
+            next_status=next_status.value,
+            idempotency_key=body.idempotency_key,
+            result_body=result_body,
+            actor=body.actor,
+            outbox_topic="remediation_actions",
+            dry_run=body.dry_run,
+        )
+        event_bus.publish(DomainEvent("ACTION_EXECUTED", incident_id, body.actor, result_body))
         return JSONResponse(status_code=200, content=result_body)
 
     @app.post("/incidents/{incident_id}/verification")
@@ -854,6 +882,15 @@ def create_app(
     @app.get("/health/deadman")
     def get_deadman() -> dict[str, Any]:
         return self_telemetry.deadman_status()
+
+    @app.get("/incidents/{incident_id}/projection")
+    def get_incident_projection(incident_id: str) -> dict[str, Any]:
+        events = repo.get_history(incident_id)
+        if not events:
+            raise api_error(404, "INCIDENT_NOT_FOUND", f"No history found for '{incident_id}'.", "Verify the incident ID.")
+        proj = rebuild_incident_from_events(events)
+        proj["notifications_observed"] = len([n for n in notifier.sent if n["payload"].get("entity_id") == incident_id])
+        return proj
 
     return app
 
